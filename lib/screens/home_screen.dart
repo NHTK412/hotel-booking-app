@@ -5,10 +5,11 @@ import 'package:geocoding/geocoding.dart'
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hotel_booking_app/config/app_config.dart';
+import 'package:hotel_booking_app/core/network/app_client.dart';
+import 'package:hotel_booking_app/core/storage/secure_token_storage.dart';
 import 'package:hotel_booking_app/data/repositories/accommodation_repository.dart';
 import 'package:hotel_booking_app/data/service/accommodation_service.dart';
 import 'package:hotel_booking_app/data/service/location_servider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/model/accommodation/accommodation_summary.dart';
 import '../data/model/api_response.dart';
@@ -108,23 +109,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
       queryParameters.removeWhere((key, value) => value == null);
 
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-
-      final String? accessToken = prefs.getString('access_token');
+      final String? accessToken =
+          await SecureTokenStorage.instance.getAccessToken();
 
       if (accessToken == null || accessToken.isEmpty) {
         throw Exception("Access token is null or empty");
       }
 
-      final response = await Dio().get(
-        "${AppConfig.baseUrl}locations/me",
+      final response = await ApiClient().dio.get(
+        "locations/me",
         queryParameters: queryParameters,
-        options: Options(
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer $accessToken",
-          },
-        ),
       );
 
       final data = response.data['data'];
