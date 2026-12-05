@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hotel_booking_app/config/app_config.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/location/location_response.dart';
 import 'package:hotel_booking_app/data/repositories/location_repository.dart';
@@ -205,7 +206,7 @@ class _LocationsScreenState extends State<LocationsScreen> {
             final String? accessToken = prefs.getString('access_token');
 
             final response = await Dio().get(
-              "https://bilateral-misunderstandingly-veola.ngrok-free.dev/api/locations/me",
+              "${AppConfig.baseUrl}locations/me",
               queryParameters: queryParameters,
               options: Options(
                 headers: {

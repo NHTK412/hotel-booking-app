@@ -117,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
 
       final response = await Dio().get(
-        "https://bilateral-misunderstandingly-veola.ngrok-free.dev/api/locations/me",
+        "${AppConfig.baseUrl}locations/me",
         queryParameters: queryParameters,
         options: Options(
           headers: {
