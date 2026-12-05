@@ -1,14 +1,15 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:hotel_booking_app/core/storage/secure_token_storage.dart';
 import 'package:hotel_booking_app/data/service/fcm_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class FcmInitializer {
   static bool _appConfigured = false;
   static int? _lastRegisteredUserId;
 
   static Future<void> init({int? userId}) async {
-    final prefs = await SharedPreferences.getInstance();
-    final resolvedUserId = userId ?? prefs.getInt('user_id');
+    final resolvedUserId =
+        userId ?? await SecureTokenStorage.instance.getUserId();
 
     if (!_appConfigured) {
       await _configureAppLevel();
@@ -31,9 +32,7 @@ class FcmInitializer {
     await FcmService.requestPermission();
 
     FirebaseMessaging.onMessage.listen((message) {
-      print('FCM FOREGROUND');
-      print('Title: ${message.notification?.title}');
-      print('Body: ${message.notification?.body}');
+      debugPrint('FCM FOREGROUND: ${message.notification?.title}');
     });
 
     _appConfigured = true;

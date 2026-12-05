@@ -6,9 +6,9 @@ import 'package:hotel_booking_app/data/model/user/user_response.dart';
 import 'package:hotel_booking_app/data/repositories/user_repository.dart';
 import 'package:hotel_booking_app/data/service/user_service.dart';
 import 'package:provider/provider.dart';
+import 'package:hotel_booking_app/core/network/app_client.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -73,8 +73,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
 
     try {
-      final Dio dio = Dio();
-
       MultipartFile file = await MultipartFile.fromFile(
         image.path,
         filename: image.name,
@@ -82,16 +80,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       FormData formData = FormData.fromMap({'file': file});
 
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      final String? accessToken = prefs.getString('access_token');
-
-      final response = await dio.post(
-        '${AppConfig.baseUrl}file-upload/image',
+      final response = await ApiClient().dio.post(
+        'file-upload/image',
         data: formData,
         options: Options(
           headers: {
             'Content-Type': 'multipart/form-data',
-            'Authorization': 'Bearer $accessToken',
           },
         ),
       );

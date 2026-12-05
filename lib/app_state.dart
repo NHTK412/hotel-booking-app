@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:hotel_booking_app/core/storage/secure_token_storage.dart';
+import 'package:hotel_booking_app/data/service/auth_service.dart';
 import 'package:hotel_booking_app/fcm_initializer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -7,89 +9,74 @@ class AppState extends ChangeNotifier {
 
   static final AppState instance = AppState._internal();
 
-  // bool _isLoggedIn = false;
-
-  // bool get isLoggedIn => _isLoggedIn;
-
-  // String accessToken = '';
-
-  // bool get isLoggedIn => accessToken.isNotEmpty;
-
-  // void logIn(String token) async {
-  //   // _isLoggedIn = true;
-  //   // accessToken = token;
-
-  //   final SharedPreferences pref = await SharedPreferences.getInstance();
-  //   // await pref.setBool('isLoggedIn', true);
-  //   await pref.setString('access_token', token);
-  //   notifyListeners();
-  // }
-
-  // void logOut() async {
-  //   // _isLoggedIn = false;
-  //   // accessToken = '';
-  //   final SharedPreferences pref = await SharedPreferences.getInstance();
-  //   // await pref.setBool('isLoggedIn', false);
-  //   await pref.remove('access_token');
-  //   notifyListeners();
-  // }
-
-  // void fetchUserData() async {
-  //   final SharedPreferences pref = await SharedPreferences.getInstance();
-
-  //   // _isLoggedIn = pref.getBool('isLoggedIn') ?? false;
-  //   accessToken = pref.getString('access_token') ?? '';
-
-  //   notifyListeners();
-
-  // }
-
   String? _token;
 
   String? get token => _token;
 
-  bool get isLoggedIn => _token != null;
+  bool get isLoggedIn => _token != null && _token!.isNotEmpty;
 
   bool _fcmInitialized = false;
 
-  // String? _deviceType;
-
-  // String? get deviceType => _deviceType;
-
   Future<void> loadToken() async {
+    // Dọn token plaintext cũ trong SharedPreferences nếu còn sót từ bản cũ
     final pref = await SharedPreferences.getInstance();
-    _token = pref.getString('access_token');
-
-    if (!_fcmInitialized) {
-      await FcmInitializer.init();
-
-      _fcmInitialized = true;
+    if (pref.containsKey('access_token')) {
+      await pref.remove('access_token');
     }
-    notifyListeners();
-  }
 
-  void logIn(String token, int? userId) async {
-    _token = token;
-    final pref = await SharedPreferences.getInstance();
-    await pref.setString('access_token', token);
+    _token = await SecureTokenStorage.instance.getAccessToken();
+    final int? userId = await SecureTokenStorage.instance.getUserId();
 
-    if (userId != null) {
-      await pref.setInt('user_id', userId);
+    if (!_fcmInitialized && isLoggedIn) {
       await FcmInitializer.init(userId: userId);
       _fcmInitialized = true;
-    } else {
-      await pref.remove('user_id');
+    }
+    notifyListeners();
+  }
+
+  void updateInMemoryToken(String newToken) {
+    _token = newToken;
+    notifyListeners();
+  }
+
+  Future<void> logIn(
+    String token,
+    int? userId, {
+    String? refreshToken,
+  }) async {
+    _token = token;
+    await SecureTokenStorage.instance.saveSession(
+      accessToken: token,
+      refreshToken: refreshToken,
+      userId: userId,
+    );
+
+    if (userId != null) {
+      await FcmInitializer.init(userId: userId);
+      _fcmInitialized = true;
     }
 
     notifyListeners();
   }
 
-  void logOut() async {
+  Future<void> logOut({bool notifyServer = true}) async {
+    if (notifyServer) {
+      try {
+        final String? refreshToken =
+            await SecureTokenStorage.instance.getRefreshToken();
+        await AuthService().logout(refreshToken: refreshToken);
+      } catch (_) {
+        // Nếu mất mạng hoặc phiên đã hết hạn trên server, vẫn xóa sạch cục bộ
+      }
+    }
+
     _token = null;
+    await SecureTokenStorage.instance.clearSession();
+
     final pref = await SharedPreferences.getInstance();
     await pref.remove('access_token');
-
     await pref.remove('user_id');
+
     FcmInitializer.clearUser();
     _fcmInitialized = false;
 

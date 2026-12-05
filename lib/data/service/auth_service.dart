@@ -42,4 +42,18 @@ class AuthService {
       },
     );
   }
+
+  Future<Response> logout({String? refreshToken}) async {
+    return dio.post(
+      'auth/logout',
+      data: {
+        if (refreshToken != null && refreshToken.isNotEmpty)
+          'refreshToken': refreshToken,
+      },
+    );
+  }
+
+  Future<Response> logoutAll() async {
+    return dio.post('auth/logout-all');
+  }
 }
