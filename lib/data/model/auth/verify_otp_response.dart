@@ -1,26 +1,22 @@
 class VerifyOtpResponse {
-
-  final int? expiresIn;
+  final int? expiresInSeconds;
   final bool? isValid;
-  final String? accessToken;
-  final String? refreshToken;
-  final int? userId;
+  final String? resetToken;
+  final int? remainingAttempts;
 
   VerifyOtpResponse({
-    this.expiresIn,
+    this.expiresInSeconds,
     this.isValid,
-    this.accessToken,
-    this.refreshToken, 
-    this.userId,
+    this.resetToken,
+    this.remainingAttempts,
   });
 
   factory VerifyOtpResponse.fromJson(Map<String, dynamic> json) {
     return VerifyOtpResponse(
-      expiresIn: json['expiresIn'] as int?,
+      expiresInSeconds: (json['expiresInSeconds'] as num?)?.toInt(),
       isValid: json['isValid'] as bool?,
-      accessToken: json['accessToken'] as String?,
-      refreshToken: json['refreshToken'] as String?,
-      userId: json['userId'] as int?,
+      resetToken: json['resetToken'] as String?,
+      remainingAttempts: (json['remainingAttempts'] as num?)?.toInt(),
     );
   }
 }

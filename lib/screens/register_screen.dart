@@ -339,7 +339,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       if (!mounted) return;
 
-      if (response.code == 200) {
+      if (response.code != null && response.code! >= 200 && response.code! < 300) {
         final AuthResponse authResponse = response.data!;
         String accessToken = authResponse.accessToken ?? "";
 
