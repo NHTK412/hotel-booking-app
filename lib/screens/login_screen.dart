@@ -512,10 +512,14 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       final UserCredential userCredential = await FirebaseAuth.instance
           .signInWithCredential(credential);
+      final String? firebaseIdToken = await userCredential.user?.getIdToken();
+      if (firebaseIdToken == null || firebaseIdToken.isEmpty) {
+        throw Exception("Không thể lấy Firebase ID Token hợp lệ.");
+      }
       return OAuthLogin(
         provider: OauthProviderTypeEnum.google,
         accessToken: googleAuth.accessToken ?? "",
-        idToken: userCredential.user?.uid ?? "",
+        idToken: firebaseIdToken,
         name: googleUser.displayName ?? "",
       );
     } catch (e) {
