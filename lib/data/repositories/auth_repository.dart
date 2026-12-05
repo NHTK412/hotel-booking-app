@@ -57,9 +57,15 @@ class AuthRepository {
     }
   }
 
-  Future<ApiResponse<bool>> resetPassword(String newPassword) async {
+  Future<ApiResponse<bool>> resetPassword({
+    required String resetToken,
+    required String newPassword,
+  }) async {
     try {
-      final Response response = await apiService.resetPassword(newPassword);
+      final Response response = await apiService.resetPassword(
+        resetToken: resetToken,
+        newPassword: newPassword,
+      );
 
       final ApiResponse<bool> apiResponse = ApiResponse.fromJson(
         response.statusCode,

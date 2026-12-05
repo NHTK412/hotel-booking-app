@@ -50,9 +50,10 @@ class AppRouter {
       GoRoute(
         path: "/reset-password",
         builder: (context, state) {
-          // final String email = state.uri.queryParameters['email'] ?? '';
-
-          return ResetPasswordScreen(); // Th
+          final String resetToken = (state.extra as String?) ??
+              state.uri.queryParameters['resetToken'] ??
+              '';
+          return ResetPasswordScreen(resetToken: resetToken);
         },
       ),
       GoRoute(
@@ -174,7 +175,8 @@ class AppRouter {
       if (!isLoggedIn &&
           (location != '/' &&
               location != '/register' &&
-              location != '/password_reset')) {
+              location != '/password_reset' &&
+              location != '/reset-password')) {
         return '/';
       }
 

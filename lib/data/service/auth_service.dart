@@ -8,73 +8,38 @@ class AuthService {
   final Dio dio = ApiClient().dio;
 
   Future<Response> login(AuthLogin authLogin) async {
-    try {
-      final response = await dio.post('auth/login', data: authLogin.toJson());
-      return response;
-    } catch (e) {
-      rethrow; // Nghĩa là chuyển tiếp lỗi để xử lý ở nơi gọi hàm
-    }
+    return dio.post('auth/login', data: authLogin.toJson());
   }
 
   Future<Response> oauthLogin(OAuthLogin oauthLogin) async {
-    try {
-      final response = await dio.post('auth/oauth', data: oauthLogin.toJson());
-      return response;
-    } catch (e) {
-      rethrow; // Nghĩa là chuyển tiếp lỗi để xử lý ở nơi gọi hàm
-    }
+    return dio.post('auth/oauth', data: oauthLogin.toJson());
   }
 
   Future<Response> register(AuthRegister authRegister) async {
-    try {
-      final Response response = await dio.post(
-        'auth/register',
-        data: authRegister.toJson(),
-      );
-      return response;
-    } catch (e) {
-      rethrow; // Nghĩa là chuyển tiếp lỗi để xử lý ở nơi gọi hàm
-    }
-  }
-
-  Future<Response> resetPassword(String newPassword) async {
-    try {
-      final Response response = await dio.post(
-        'auth/reset-password',
-        queryParameters: {'newPassword': newPassword},
-      );
-      return response;
-    } catch (e) {
-      rethrow; // Nghĩa là chuyển tiếp lỗi để xử lý ở nơi gọi hàm
-    }
+    return dio.post('auth/register', data: authRegister.toJson());
   }
 
   Future<Response> sendOtp(String email) async {
-    try {
-      final Response response = await dio.post(
-        'auth/send-otp',
-        queryParameters: {'email': email},
-      );
-      return response;
-    } catch (e) {
-      rethrow; // Nghĩa là chuyển tiếp lỗi để xử lý ở nơi gọi hàm
-    }
+    return dio.post('auth/send-otp', data: {'email': email});
   }
 
   Future<Response> verifyOtp(String email, String otp) async {
-    try {
-      final Response response = await dio.post(
-        'auth/verify-otp',
-        queryParameters: {
-          'email': email,
-          'otp': otp,
-        },
-      );
-      return response;
-    } catch (e) {
-      rethrow; // Nghĩa là chuyển tiếp lỗi để xử lý ở nơi gọi hàm
-    }
+    return dio.post(
+      'auth/verify-otp',
+      data: {'email': email, 'otp': otp},
+    );
+  }
+
+  Future<Response> resetPassword({
+    required String resetToken,
+    required String newPassword,
+  }) async {
+    return dio.post(
+      'auth/reset-password',
+      data: {
+        'resetToken': resetToken,
+        'newPassword': newPassword,
+      },
+    );
   }
 }
-
-// Future<Response<dynamic>> register() async {}
