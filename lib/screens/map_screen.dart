@@ -33,10 +33,6 @@ class _MapScreenState extends State<MapScreen> {
     zoom: 14,
   );
 
-  // --- CẤU HÌNH ĐƯỜNG DẪN ẢNH ---
-  // Thay đổi dòng này thành IP máy tính của bạn (VD: 192.168.1.X)
-  static const String _serverBaseUrl = "http://192.168.1.13:8080/images/";
-
   @override
   void initState() {
     super.initState();
