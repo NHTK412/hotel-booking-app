@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hotel_booking_app/config/app_config.dart';
+import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:hotel_booking_app/data/model/accommodation/accommodation_summary.dart';
 import 'package:hotel_booking_app/data/repositories/accommodation_repository.dart';
 import 'package:hotel_booking_app/data/service/accommodation_service.dart';
@@ -132,7 +133,7 @@ class _FavoriteHotelScreenState extends State<FavoriteHotelScreen> {
               Stack(
                 children: [
                   Image.network(
-                    "${AppConfig.baseUrl}images/${hotel.image}",
+                    MediaUrlResolver.resolve(hotel.image),
                     width: double.infinity,
                     height: 180,
                     fit: BoxFit.cover,

@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hotel_booking_app/config/app_config.dart';
 import 'package:hotel_booking_app/core/network/app_client.dart';
+import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:hotel_booking_app/core/storage/secure_token_storage.dart';
 import 'package:hotel_booking_app/data/repositories/accommodation_repository.dart';
 import 'package:hotel_booking_app/data/service/accommodation_service.dart';
@@ -87,11 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
           toNullIfBlank(place.subAdministrativeArea) ??
           toNullIfBlank(place.locality);
 
-      String? ad = toNullIfBlank(
-        place.administrativeArea == "Bình Dương"
-            ? "Hồ Chí Minh"
-            : place.administrativeArea,
-      );
+      String? ad = toNullIfBlank(place.administrativeArea);
 
       if (ad != null) {
         ad = ad.replaceAll(RegExp(r'^(Tỉnh|Thành phố)\s*'), '');
@@ -649,7 +646,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     topRight: Radius.circular(20),
                   ),
                   child: Image.network(
-                    "${AppConfig.baseUrl}images/${item.image}",
+                    MediaUrlResolver.resolve(item.image),
                     height: 160,
                     width: double.infinity,
                     fit: BoxFit.cover,
@@ -798,7 +795,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Image.network(
-                    "${AppConfig.baseUrl}images/${item.image}",
+                    MediaUrlResolver.resolve(item.image),
                     width: 100,
                     height: 100,
                     fit: BoxFit.cover,
