@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hotel_booking_app/config/app_config.dart';
+import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:hotel_booking_app/data/model/accommodation/accommodation_detail.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/roomtype/room_type_summary.dart';
@@ -76,7 +77,7 @@ class _HotelListScreenState extends State<HotelListScreen> {
         ClipRRect(
           borderRadius: BorderRadius.circular(20.0),
           child: Image.network(
-            "${AppConfig.baseUrl}images/${detail.image}",
+            MediaUrlResolver.resolve(detail.image),
             width: double.infinity,
             height: 250,
             fit: BoxFit.cover,
@@ -296,7 +297,7 @@ class _HotelListScreenState extends State<HotelListScreen> {
                     left: Radius.circular(16),
                   ),
                   child: Image.network(
-                    "${AppConfig.baseUrl}images/${room.image}",
+                    MediaUrlResolver.resolve(room.image),
                     width: 120, // Tăng nhẹ width để badge đỡ che ảnh
                     height: 120,
                     fit: BoxFit.cover,

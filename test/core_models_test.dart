@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hotel_booking_app/core/models/booking_status_enum.dart';
 import 'package:hotel_booking_app/core/models/json_parsers.dart';
 import 'package:hotel_booking_app/core/models/payment_status_enum.dart';
+import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 
 void main() {
   group('Null-safe Core Models & Enums (HBV2-26)', () {
@@ -43,6 +44,12 @@ void main() {
       final err = ApiError.fromJson({'status': 409, 'errorCode': 'VOUCHER_EXHAUSTED', 'message': 'Hết lượt'});
       expect(err.status, 409);
       expect(err.errorCode, 'VOUCHER_EXHAUSTED');
+
+      expect(MediaUrlResolver.resolve('https://minio.local/hotel-avatars/a.png'),
+          'https://minio.local/hotel-avatars/a.png');
+      expect(MediaUrlResolver.resolve(null), '');
+      expect(MediaUrlResolver.isSuccessStatusCode(201), isTrue);
+      expect(MediaUrlResolver.isSuccessStatusCode(404), isFalse);
     });
   });
 }

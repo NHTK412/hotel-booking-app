@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hotel_booking_app/config/app_config.dart';
+import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/review/review_summary.dart';
 import 'package:hotel_booking_app/data/repositories/review_repository.dart';
@@ -232,7 +233,7 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
                 backgroundImage:
                     review.userImage != null && review.userImage!.isNotEmpty
                     ? NetworkImage(
-                        '${AppConfig.baseUrl}images/${review.userImage}',
+                        MediaUrlResolver.resolve(review.userImage),
                       )
                     : null,
                 radius: 24,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hotel_booking_app/app_router.dart';
 import 'package:hotel_booking_app/config/app_config.dart';
+import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:hotel_booking_app/data/enum/amenity_enum.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/review/review_summary.dart';
@@ -274,7 +275,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(20),
       child: Image.network(
-        "${AppConfig.baseUrl}images/$imageUrl",
+        MediaUrlResolver.resolve(imageUrl),
         fit: BoxFit.cover,
         height: 250,
         width: double.infinity,
@@ -444,7 +445,7 @@ class DetailPreview extends StatelessWidget {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: Image.network(
-                  "${AppConfig.baseUrl}images/${images[index]}",
+                  MediaUrlResolver.resolve(images[index]),
                   width: 130,
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) => Container(
@@ -586,7 +587,7 @@ class _ReviewSectionState extends State<ReviewSection> {
             children: [
               CircleAvatar(
                 backgroundImage: avatar != null && avatar.isNotEmpty
-                    ? NetworkImage('${AppConfig.baseUrl}images/$avatar')
+                    ? NetworkImage(MediaUrlResolver.resolve(avatar))
                     : null,
                 radius: 20,
                 backgroundColor: Colors.grey[300],

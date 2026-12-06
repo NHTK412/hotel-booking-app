@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hotel_booking_app/config/app_config.dart';
+import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/roomtype/room_type_detail.dart';
 import 'package:hotel_booking_app/data/model/roomtype/room_type_summary.dart';
@@ -633,13 +634,13 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(14),
                   child: Image.network(
-                    "${AppConfig.baseUrl}images/${roomType?.image}",
+                    MediaUrlResolver.resolve(roomType?.image),
                     width: 90,
                     height: 90,
                     fit: BoxFit.cover,
                     // Fallback nếu ảnh lỗi hoặc null thì hiện ảnh asset cũ
                     errorBuilder: (context, error, stackTrace) => const Image(
-                      image: AssetImage("assets/images/anh.avif"),
+                      image: AssetImage("assets/images/logo.png"),
                       width: 90,
                       height: 90,
                       fit: BoxFit.cover,

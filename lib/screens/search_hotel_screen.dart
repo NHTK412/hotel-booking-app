@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hotel_booking_app/config/app_config.dart';
+import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:hotel_booking_app/data/model/accommodation/accommodation_summary.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/repositories/accommodation_repository.dart';
@@ -290,7 +291,7 @@ class _SearchHotelScreenState extends State<SearchHotelScreen> {
                   ),
                   child: Image(
                     image: NetworkImage(
-                      "${AppConfig.baseUrl}images/${accommodation.image}",
+                      MediaUrlResolver.resolve(accommodation.image),
                     ),
                     fit: BoxFit.cover,
                     width: double.infinity,
