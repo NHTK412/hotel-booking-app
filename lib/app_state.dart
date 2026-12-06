@@ -15,6 +15,9 @@ class AppState extends ChangeNotifier {
 
   bool get isLoggedIn => _token != null && _token!.isNotEmpty;
 
+  bool _initialized = false;
+  bool get initialized => _initialized;
+
   bool _fcmInitialized = false;
 
   Future<void> loadToken() async {
@@ -31,6 +34,7 @@ class AppState extends ChangeNotifier {
       await FcmInitializer.init(userId: userId);
       _fcmInitialized = true;
     }
+    _initialized = true;
     notifyListeners();
   }
 
