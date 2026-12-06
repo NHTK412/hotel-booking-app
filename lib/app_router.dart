@@ -1,5 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:hotel_booking_app/app_state.dart';
+import 'package:hotel_booking_app/features/auth/presentation/splash_screen.dart';
+import 'package:hotel_booking_app/features/notification/presentation/notification_center_screen.dart';
+import 'package:hotel_booking_app/features/payment/presentation/payment_result_screen.dart';
 import 'package:hotel_booking_app/screens/booking_screen.dart';
 import 'package:hotel_booking_app/screens/calendar_detail_screen.dart';
 import 'package:hotel_booking_app/screens/calendar_screen.dart';
@@ -21,16 +24,19 @@ import 'package:hotel_booking_app/screens/room_detail_screen.dart';
 import 'package:hotel_booking_app/screens/search_hotel_screen.dart';
 
 class AppRouter {
-  // final GoRouter router = GoRouter(initialLocation: '/', refreshListenable: ,routes: []);
-
-  late final AppState appState;
+  final AppState appState;
 
   AppRouter({required this.appState});
 
-  GoRouter get router => GoRouter(
-    initialLocation: '/',
+  // Khởi tạo GoRouter 1 lần duy nhất (không tạo mới trong Widget.build)
+  late final GoRouter router = GoRouter(
+    initialLocation: '/splash',
     refreshListenable: appState,
     routes: [
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const SplashScreen(),
+      ),
       // Login route (ngoài StatefulShellRoute)
       GoRoute(path: '/', builder: (context, state) => const LoginScreen()),
       GoRoute(
@@ -50,9 +56,10 @@ class AppRouter {
       GoRoute(
         path: "/reset-password",
         builder: (context, state) {
-          // final String email = state.uri.queryParameters['email'] ?? '';
-
-          return ResetPasswordScreen(); // Th
+          final String resetToken = (state.extra as String?) ??
+              state.uri.queryParameters['resetToken'] ??
+              '';
+          return ResetPasswordScreen(resetToken: resetToken);
         },
       ),
       GoRoute(
@@ -114,6 +121,17 @@ class AppRouter {
         },
       ),
       GoRoute(
+        path: "/notifications",
+        builder: (context, state) => const NotificationCenterScreen(),
+      ),
+      GoRoute(
+        path: "/payment-result/:bookingId",
+        builder: (context, state) {
+          final int bookingId = int.tryParse(state.pathParameters['bookingId'] ?? '') ?? 0;
+          return PaymentResultScreen(bookingId: bookingId);
+        },
+      ),
+      GoRoute(
         path: "/booking",
         builder: (context, state) {
           // return BookingScreen();
@@ -165,16 +183,24 @@ class AppRouter {
       ),
     ],
     redirect: (context, state) {
-      // if (!appState.initialized) return null;
-
+      final bool isInitialized = appState.initialized;
       final bool isLoggedIn = appState.isLoggedIn;
       final String location = state.matchedLocation;
+
+      if (!isInitialized) {
+        return location == '/splash' ? null : '/splash';
+      }
+
+      if (location == '/splash') {
+        return isLoggedIn ? '/home' : '/';
+      }
 
       // Nếu chưa login và không ở trang login -> redirect về login
       if (!isLoggedIn &&
           (location != '/' &&
               location != '/register' &&
-              location != '/password_reset')) {
+              location != '/password_reset' &&
+              location != '/reset-password')) {
         return '/';
       }
 

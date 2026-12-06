@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hotel_booking_app/core/network/app_client.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/location/location_response.dart';
 import 'package:hotel_booking_app/data/repositories/location_repository.dart';
 import 'package:hotel_booking_app/data/service/location_service.dart';
 import 'package:hotel_booking_app/data/service/location_servider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class LocationsScreen extends StatefulWidget {
   const LocationsScreen({super.key});
@@ -199,20 +199,9 @@ class _LocationsScreenState extends State<LocationsScreen> {
 
             queryParameters.removeWhere((key, value) => value == null);
 
-            final SharedPreferences prefs =
-                await SharedPreferences.getInstance();
-
-            final String? accessToken = prefs.getString('access_token');
-
-            final response = await Dio().get(
-              "https://bilateral-misunderstandingly-veola.ngrok-free.dev/api/locations/me",
+            final response = await ApiClient().dio.get(
+              "locations/me",
               queryParameters: queryParameters,
-              options: Options(
-                headers: {
-                  "Content-Type": "application/json",
-                  "Authorization": "Bearer $accessToken",
-                },
-              ),
             );
 
             final data = response.data['data'];

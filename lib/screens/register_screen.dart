@@ -339,12 +339,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       if (!mounted) return;
 
-      if (response.code == 200) {
+      if (response.code != null && response.code! >= 200 && response.code! < 300) {
         final AuthResponse authResponse = response.data!;
         String accessToken = authResponse.accessToken ?? "";
 
         // Đăng nhập luôn sau khi đăng ký thành công
-        context.read<AppState>().logIn(accessToken, authResponse.userId);
+        await context.read<AppState>().logIn(
+          accessToken,
+          authResponse.userId,
+          refreshToken: authResponse.refreshToken,
+        );
 
         // Hiển thị thông báo hoặc chuyển trang (logic của appState sẽ tự chuyển trang)
         // ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Chào mừng bạn đến với VnTravel!")));

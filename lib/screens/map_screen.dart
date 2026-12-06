@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:hotel_booking_app/config/app_config.dart';
+import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 // --- IMPORT MODEL & REPOSITORY ---
@@ -32,10 +33,6 @@ class _MapScreenState extends State<MapScreen> {
     target: LatLng(10.762622, 106.660172),
     zoom: 14,
   );
-
-  // --- CẤU HÌNH ĐƯỜNG DẪN ẢNH ---
-  // Thay đổi dòng này thành IP máy tính của bạn (VD: 192.168.1.X)
-  static const String _serverBaseUrl = "http://192.168.1.13:8080/images/";
 
   @override
   void initState() {
@@ -160,7 +157,7 @@ class _MapScreenState extends State<MapScreen> {
   String _getValidImageUrl(String? imagePath) {
     if (imagePath == null || imagePath.isEmpty) return "";
     if (imagePath.startsWith("http")) return imagePath;
-    return "${AppConfig.baseUrl}images/$imagePath";
+    return MediaUrlResolver.resolve(imagePath);
   }
 
   // --- BOTTOM SHEET (ĐÃ BỎ TYPE) ---

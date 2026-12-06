@@ -6,9 +6,10 @@ import 'package:hotel_booking_app/data/model/user/user_response.dart';
 import 'package:hotel_booking_app/data/repositories/user_repository.dart';
 import 'package:hotel_booking_app/data/service/user_service.dart';
 import 'package:provider/provider.dart';
+import 'package:hotel_booking_app/core/network/app_client.dart';
+import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -73,8 +74,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
 
     try {
-      final Dio dio = Dio();
-
       MultipartFile file = await MultipartFile.fromFile(
         image.path,
         filename: image.name,
@@ -82,32 +81,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       FormData formData = FormData.fromMap({'file': file});
 
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      final String? accessToken = prefs.getString('access_token');
-
-      final response = await dio.post(
-        '${AppConfig.baseUrl}file-upload/image',
+      final response = await ApiClient().dio.post(
+        'files/upload',
+        queryParameters: {'category': 'avatars'},
         data: formData,
         options: Options(
           headers: {
             'Content-Type': 'multipart/form-data',
-            'Authorization': 'Bearer $accessToken',
           },
         ),
       );
 
-      debugPrint('Upload response: ${response.data}');
-      if (response.data != null && response.data['data'] != null) {
-        debugPrint("File name: ${response.data['data']['fileName']}");
-
-        setState(() {
-          _currentImageFileName = response.data['data']['fileName'] ?? "";
-        });
+      if (MediaUrlResolver.isSuccessStatusCode(response.statusCode) &&
+          response.data != null &&
+          response.data['data'] != null) {
+        final uploadData = response.data['data'];
+        final String uploadedPath = (uploadData['url'] ??
+                uploadData['objectKey'] ??
+                uploadData['fileName'] ??
+                '')
+            .toString();
 
         if (mounted) {
+          setState(() {
+            _currentImageFileName = uploadedPath;
+          });
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Tải ảnh lên thành công'),
+              content: Text('Tải ảnh lên MinIO thành công'),
               duration: Duration(seconds: 2),
             ),
           );
@@ -434,10 +435,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 radius: 60,
                 backgroundImage: _currentImageFileName.isNotEmpty
                     ? NetworkImage(
-                        "${AppConfig.baseUrl}images/$_currentImageFileName",
+                        MediaUrlResolver.resolve(_currentImageFileName),
                       )
                     : NetworkImage(
-                        "${AppConfig.baseUrl}images/${userResponse.avatarUrl ?? ''}",
+                        MediaUrlResolver.resolve(userResponse.avatarUrl),
                       ),
                 onBackgroundImageError: (_, __) {
                   // Fallback nếu ảnh lỗi

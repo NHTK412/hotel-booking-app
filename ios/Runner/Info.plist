@@ -47,5 +47,32 @@
 		<true/>
 		<key>UIStatusBarHidden</key>
 		<false/>
+		<key>NSLocationWhenInUseUsageDescription</key>
+		<string>Ứng dụng cần quyền truy cập vị trí để tìm kiếm khách sạn gần bạn.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Ứng dụng cần quyền truy cập thư viện ảnh để cập nhật ảnh đại diện.</string>
+		<key>NSCameraUsageDescription</key>
+		<string>Ứng dụng cần quyền truy cập máy ảnh để chụp ảnh đại diện hoặc quét mã QR.</string>
+		<key>GMSApiKey</key>
+		<string>$(MAPS_API_KEY)</string>
+		<key>CFBundleURLTypes</key>
+		<array>
+			<dict>
+				<key>CFBundleTypeRole</key>
+				<string>Editor</string>
+				<key>CFBundleURLName</key>
+				<string>com.example.hotelbooking</string>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>hotelbooking</string>
+				</array>
+			</dict>
+		</array>
+		<key>LSApplicationQueriesSchemes</key>
+		<array>
+			<string>zalopay</string>
+			<string>zalo</string>
+			<string>zalopay.api.v2</string>
+		</array>
 	</dict>
 </plist>

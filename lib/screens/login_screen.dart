@@ -271,7 +271,11 @@ class _LoginScreenState extends State<LoginScreen> {
             if (login.code == 200) {
               String accessToken = login.data?.accessToken ?? "";
               if (!context.mounted) return;
-              context.read<AppState>().logIn(accessToken, login.data?.userId);
+              await context.read<AppState>().logIn(
+                accessToken,
+                login.data?.userId,
+                refreshToken: login.data?.refreshToken,
+              );
             }
           } on DioException catch (e) {
             String mess = (e.response?.statusCode == 401)
@@ -366,9 +370,10 @@ class _LoginScreenState extends State<LoginScreen> {
               AuthService(),
             ).oauthLogin(oAuthLogin);
             if (oauthLogin.code == 200 && context.mounted) {
-              context.read<AppState>().logIn(
+              await context.read<AppState>().logIn(
                 oauthLogin.data?.accessToken ?? "",
                 oauthLogin.data?.userId,
+                refreshToken: oauthLogin.data?.refreshToken,
               );
             }
           } catch (e) {
@@ -512,10 +517,14 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       final UserCredential userCredential = await FirebaseAuth.instance
           .signInWithCredential(credential);
+      final String? firebaseIdToken = await userCredential.user?.getIdToken();
+      if (firebaseIdToken == null || firebaseIdToken.isEmpty) {
+        throw Exception("Không thể lấy Firebase ID Token hợp lệ.");
+      }
       return OAuthLogin(
         provider: OauthProviderTypeEnum.google,
         accessToken: googleAuth.accessToken ?? "",
-        idToken: userCredential.user?.uid ?? "",
+        idToken: firebaseIdToken,
         name: googleUser.displayName ?? "",
       );
     } catch (e) {
