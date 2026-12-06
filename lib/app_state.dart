@@ -1,4 +1,6 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:hotel_booking_app/core/storage/secure_token_storage.dart';
 import 'package:hotel_booking_app/data/service/auth_service.dart';
 import 'package:hotel_booking_app/fcm_initializer.dart';
@@ -76,6 +78,14 @@ class AppState extends ChangeNotifier {
 
     _token = null;
     await SecureTokenStorage.instance.clearSession();
+
+    // Đăng xuất sạch Firebase & GoogleSignIn để tránh dính tài khoản cũ khi chuyển user
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {}
+    try {
+      await GoogleSignIn().signOut();
+    } catch (_) {}
 
     final pref = await SharedPreferences.getInstance();
     await pref.remove('access_token');
