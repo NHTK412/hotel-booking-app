@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:hotel_booking_app/app_state.dart';
 import 'package:hotel_booking_app/features/auth/presentation/splash_screen.dart';
+import 'package:hotel_booking_app/features/payment/presentation/payment_result_screen.dart';
 import 'package:hotel_booking_app/screens/booking_screen.dart';
 import 'package:hotel_booking_app/screens/calendar_detail_screen.dart';
 import 'package:hotel_booking_app/screens/calendar_screen.dart';
@@ -116,6 +117,13 @@ class AppRouter {
           // return PaymentScreen();
           final BookingParams params = state.extra as BookingParams;
           return PaymentScreen(bookingParams: params);
+        },
+      ),
+      GoRoute(
+        path: "/payment-result/:bookingId",
+        builder: (context, state) {
+          final int bookingId = int.tryParse(state.pathParameters['bookingId'] ?? '') ?? 0;
+          return PaymentResultScreen(bookingId: bookingId);
         },
       ),
       GoRoute(
