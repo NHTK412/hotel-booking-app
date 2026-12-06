@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:hotel_booking_app/config/app_config.dart';
 import 'package:hotel_booking_app/core/interceptor/auth_interceptor.dart';
+import 'package:hotel_booking_app/core/interceptor/connectivity_interceptor.dart';
+import 'package:hotel_booking_app/core/interceptor/safe_logging_interceptor.dart';
 
 class ApiClient {
   static final ApiClient _singleton = ApiClient._internal();
@@ -21,6 +23,10 @@ class ApiClient {
         },
       ),
     );
-    dio.interceptors.add(AuthInterceptor(dio));
+    dio.interceptors.addAll([
+      ConnectivityInterceptor(),
+      AuthInterceptor(dio),
+      SafeLoggingInterceptor(),
+    ]);
   }
 }

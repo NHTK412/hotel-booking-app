@@ -1,83 +1,61 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // 1. Thêm thư viện này để chỉnh Status Bar
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hotel_booking_app/app_router.dart';
 import 'package:hotel_booking_app/app_state.dart';
-
-import 'package:firebase_core/firebase_core.dart';
-import 'package:provider/provider.dart';
-import 'firebase_options.dart';
+import 'package:hotel_booking_app/core/di/service_locator.dart';
+import 'package:provider/provider.dart' as legacy_provider;
 
 void main() async {
-  // 2. Thêm đoạn cấu hình này trước khi chạy app
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await Firebase.initializeApp();
 
-
-  
+  setupServiceLocator();
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent, // Làm thanh trạng thái trong suốt
-      statusBarIconBrightness:
-          Brightness.dark, // Icon (pin, giờ) màu tối cho dễ nhìn
-      // statusBarIconBrightness: Brightness.light, // Dùng cái này nếu nền app của bạn màu tối
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
     ),
   );
 
-  // final appState = AppState.instance;
-  // await appState.loadToken();
-
-  // final pref = await SharedPreferences.getInstance();
-
+  final appState = getIt<AppState>();
+  // Khởi chạy nạp token từ SecureStorage ngay sau khi đăng ký DI
+  appState.loadToken();
 
   runApp(
-    ChangeNotifierProvider(
-      create: (context) => AppState.instance..loadToken(),
-      // create: (context) => appState,
-      child: const MyApp(),
+    ProviderScope(
+      child: legacy_provider.ChangeNotifierProvider.value(
+        value: appState,
+        child: MyApp(appRouter: getIt<AppRouter>()),
+      ),
     ),
   );
-
-  // runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final AppRouter? appRouter;
 
-  // @override
-  // Widget build(BuildContext context) {
-  //   return MaterialApp(
-  //     title: 'Hotel Booking', // Sửa lỗi chính tả Hottel -> Hotel
-  //     debugShowCheckedModeBanner: false,
-  //     theme: ThemeData(
-  //       // 3. Đồng bộ màu xanh 0xFF64BCE3 vào đây
-  //       colorScheme: ColorScheme.fromSeed(
-  //         seedColor: const Color(0xFF64BCE3),
-  //         primary: const Color(0xFF64BCE3), // Ép màu chính là màu này
-  //       ),
-  //       useMaterial3: true, // Khuyên dùng Material 3 cho giao diện hiện đại
-  //     ),
-  //     home: const LoginScreen(),
-  //     // home :  MenuUi(),
-  //   );
-  // }
+  const MyApp({super.key, this.appRouter});
 
   @override
   Widget build(BuildContext context) {
+    final resolvedRouter = appRouter ??
+        (getIt.isRegistered<AppRouter>()
+            ? getIt<AppRouter>()
+            : AppRouter(appState: AppState.instance));
     return MaterialApp.router(
-      title: 'Hotel Booking', // Sửa lỗi chính tả Hottel -> Hotel
+      title: 'Hotel Booking',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        // 3. Đồng bộ màu xanh 0xFF64BCE3 vào đây
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF64BCE3),
-          primary: const Color(0xFF64BCE3), // Ép màu chính là màu này
+          primary: const Color(0xFF64BCE3),
         ),
-        useMaterial3: true, // Khuyên dùng Material 3 cho giao diện hiện đại
+        useMaterial3: true,
       ),
-      // home: const LoginScreen(),
-      routerConfig: AppRouter(appState: context.read<AppState>()).router,
-      // home :  MenuUi(),
+      routerConfig: resolvedRouter.router,
     );
   }
 }
