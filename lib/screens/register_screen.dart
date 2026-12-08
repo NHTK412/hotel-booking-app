@@ -3,15 +3,11 @@ import 'dart:ui'; // Để dùng ImageFilter.blur
 import 'package:dio/dio.dart'; // Import Dio để bắt lỗi chính xác
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hotel_booking_app/app_state.dart';
-// Bỏ import vector_wave_clipper
 import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/auth/auth_resgister.dart';
-import 'package:hotel_booking_app/data/model/auth/auth_response.dart';
 import 'package:hotel_booking_app/data/repositories/auth_repository.dart';
 import 'package:hotel_booking_app/data/service/auth_service.dart';
-import 'package:provider/provider.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -334,38 +330,41 @@ class _RegisterScreenState extends State<RegisterScreen> {
         password: password,
       );
 
-      final ApiResponse<AuthResponse> response = await AuthRepository(
+      final ApiResponse<bool> otpResponse = await AuthRepository(
         AuthService(),
-      ).register(authRegister);
+      ).sendOtp(email, purpose: 'REGISTER');
 
       if (!mounted) return;
 
-      if (response.code != null && response.code! >= 200 && response.code! < 300) {
-        final AuthResponse authResponse = response.data!;
-        String accessToken = authResponse.accessToken ?? "";
-
-        // Đăng nhập luôn sau khi đăng ký thành công
-        await context.read<AppState>().logIn(
-          accessToken,
-          authResponse.userId,
-          refreshToken: authResponse.refreshToken,
+      if (otpResponse.code != null &&
+          otpResponse.code! >= 200 &&
+          otpResponse.code! < 300) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              "Mã xác thực 6 chữ số đã được gửi tới email của bạn.",
+            ),
+          ),
         );
-
-        // Hiển thị thông báo hoặc chuyển trang (logic của appState sẽ tự chuyển trang)
-        // ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Chào mừng bạn đến với VnTravel!")));
-      }
-      // Xử lý lỗi trả về từ API (ví dụ email đã tồn tại)
-      else {
-        _showErrorDialog(response.message ?? "Đăng ký thất bại.");
+        context.push(
+          Uri(
+            path: "/password_reset",
+            queryParameters: {"email": email, "sent": "1"},
+          ).toString(),
+          extra: authRegister,
+        );
+      } else {
+        _showErrorDialog(
+          otpResponse.message ?? "Không thể gửi mã xác thực OTP.",
+        );
       }
     } on DioException catch (e) {
-      // Xử lý lỗi kết nối hoặc server
       String errorMsg = "Lỗi kết nối server.";
       if (e.response?.statusCode == 409) {
         errorMsg = "Email hoặc số điện thoại đã được đăng ký.";
-      } else if (e.response?.data != null &&
+      } else if (e.response?.data is Map &&
           e.response?.data['message'] != null) {
-        errorMsg = e.response?.data['message'];
+        errorMsg = e.response!.data['message'].toString();
       }
       if (mounted) _showErrorDialog(errorMsg);
     } catch (e) {

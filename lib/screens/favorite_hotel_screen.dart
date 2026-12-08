@@ -48,11 +48,14 @@ class _FavoriteHotelScreenState extends State<FavoriteHotelScreen> {
       appBar: AppBar(
         title: const Text(
           "Danh Sách Yêu Thích",
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         centerTitle: true,
-        backgroundColor: Colors.white,
-        elevation: 0.5,
+        backgroundColor: AppColors.background,
+        elevation: 0,
       ),
       body: RefreshIndicator(
         onRefresh: _fetchAccommodations,

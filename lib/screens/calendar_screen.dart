@@ -5,6 +5,7 @@ import 'package:hotel_booking_app/data/enum/booking_status_enum.dart';
 import 'package:hotel_booking_app/data/model/booking/booking_summary.dart';
 import 'package:hotel_booking_app/data/repositories/booking_repostiory.dart';
 import 'package:hotel_booking_app/data/service/booking_service.dart';
+import 'package:hotel_booking_app/screens/calendar_detail_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
 
@@ -40,7 +41,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         year: date.year,
         month: date.month,
         size: 100,
-        status: BookingStatusEnum.pending,
+        status: BookingStatusEnum.confirmed,
       );
       if (mounted) {
         setState(() => _monthEvents = response.data ?? []);
@@ -60,7 +61,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         month: date.month,
         year: date.year,
         size: 50,
-        status: BookingStatusEnum.pending,
+        status: BookingStatusEnum.confirmed,
       );
       if (mounted) {
         setState(() => _selectedDayBookings = response.data ?? []);
@@ -131,14 +132,30 @@ class _CalendarScreenState extends State<CalendarScreen> {
         firstDay: DateTime.utc(2020, 1, 1),
         lastDay: DateTime.utc(2030, 12, 31),
         focusedDay: _focusedDay,
+        startingDayOfWeek: StartingDayOfWeek.monday,
         selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-        headerStyle: const HeaderStyle(
+        headerStyle: HeaderStyle(
           formatButtonVisible: false,
           titleCentered: true,
-          titleTextStyle: TextStyle(
+          titleTextFormatter: (date, _) => 'Tháng ${date.month}, ${date.year}',
+          titleTextStyle: const TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 16.5,
             color: AppColors.textPrimary,
+          ),
+        ),
+        daysOfWeekStyle: DaysOfWeekStyle(
+          dowTextFormatter: (date, _) =>
+              const ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'][date.weekday - 1],
+          weekdayStyle: const TextStyle(
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w600,
+            fontSize: 12.5,
+          ),
+          weekendStyle: const TextStyle(
+            color: AppColors.primary,
+            fontWeight: FontWeight.w600,
+            fontSize: 12.5,
           ),
         ),
         calendarStyle: CalendarStyle(
@@ -209,7 +226,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ],
           ),
           TextButton(
-            onPressed: () => context.push('/calendar_detail'),
+            onPressed: () {
+              final int targetTab = _selectedDayBookings.isNotEmpty
+                  ? CalendarDetailScreen.tabIndexForStatus(
+                      _selectedDayBookings.first.status,
+                    )
+                  : 1;
+              context.push('/calendar_detail?tab=$targetTab');
+            },
             child: const Text('Xem chi tiết'),
           ),
         ],
@@ -245,95 +269,227 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
+  int _calculateNights(DateTime? checkIn, DateTime? checkOut) {
+    if (checkIn == null || checkOut == null) return 1;
+    final start = DateTime(checkIn.year, checkIn.month, checkIn.day);
+    final end = DateTime(checkOut.year, checkOut.month, checkOut.day);
+    final diff = end.difference(start).inDays;
+    return diff > 0 ? diff : 1;
+  }
+
   Widget _buildBookingItem(BookingSummary booking) {
     final Color statusColor = _getStatusColor(booking.status);
+    final bool hasHotelName = booking.accommodationName != null &&
+        booking.accommodationName!.trim().isNotEmpty;
+    final String hotelTitle = hasHotelName
+        ? booking.accommodationName!.trim()
+        : 'Đơn đặt phòng #${booking.bookingId}';
 
-    return GestureDetector(
-      onTap: () => context.push('/calendar_detail'),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
+    final List<String> roomParts = [];
+    if (booking.roomTypeName != null &&
+        booking.roomTypeName!.trim().isNotEmpty) {
+      roomParts.add(booking.roomTypeName!.trim());
+    }
+    if (booking.roomNumber != null && booking.roomNumber!.trim().isNotEmpty) {
+      roomParts.add('Phòng ${booking.roomNumber!.trim()}');
+    }
+    final String? roomSubtitle = roomParts.isNotEmpty
+        ? roomParts.join(' · ')
+        : (booking.customerName.trim().isNotEmpty
+            ? 'Khách: ${booking.customerName.trim()}'
+            : null);
+
+    final String priceLabel =
+        '${NumberFormat('#,###', 'vi').format(booking.finalPrice.round())} đ';
+
+    final int nights = _calculateNights(booking.checkInAt, booking.checkOutAt);
+    final String? scheduleText =
+        (booking.checkInAt != null && booking.checkOutAt != null)
+            ? '${DateFormat('dd/MM (HH:mm)').format(booking.checkInAt!)} → '
+                '${DateFormat('dd/MM (HH:mm)').format(booking.checkOutAt!)}'
+            : null;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: () {
+            final int targetTab = CalendarDetailScreen.tabIndexForStatus(
+              booking.status,
+            );
+            context.push('/calendar_detail?tab=$targetTab');
+          },
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                _getIconData(booking.status),
-                color: statusColor,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    booking.customerName,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15.5,
-                      color: AppColors.textPrimary,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'SĐT: ${booking.customerPhone}',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  NumberFormat.currency(
-                    locale: 'vi',
-                    symbol: 'đ',
-                  ).format(booking.finalPrice),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: AppColors.primary,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    booking.status.toString(),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: statusColor,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+          child: Ink(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
                 ),
               ],
             ),
-          ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Hàng 1: Tên khách sạn + Badge trạng thái (không icon để tối đa chiều ngang)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            hotelTitle,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15.5,
+                              color: AppColors.textPrimary,
+                              height: 1.25,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (roomSubtitle != null) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              roomSubtitle,
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 12.5,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: statusColor.withValues(alpha: 0.28),
+                        ),
+                      ),
+                      child: Text(
+                        booking.status.toString(),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: statusColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                // Hàng 2: Thời gian nhận – trả phòng & số đêm
+                if (scheduleText != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.calendar_today_rounded,
+                          size: 14,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            scheduleText,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '$nights đêm',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                // Hàng 3: Đường kẻ + Mã đơn & Giá tiền + Chi tiết
+                const SizedBox(height: 10),
+                const Divider(height: 1, color: AppColors.border),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    if (hasHotelName) ...[
+                      Text(
+                        '#${booking.bookingId}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textMuted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: Text(
+                        priceLabel,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                    const Text(
+                      'Chi tiết',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -341,7 +497,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Color _getStatusColor(BookingStatusEnum status) {
     switch (status) {
-      case BookingStatusEnum.pending:
+      case BookingStatusEnum.confirmed:
         return AppColors.warningText;
       case BookingStatusEnum.checkIn:
         return AppColors.info;
@@ -351,21 +507,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
         return AppColors.danger;
       case BookingStatusEnum.waitingForPayment:
         return AppColors.waitingPayment;
-    }
-  }
-
-  IconData _getIconData(BookingStatusEnum status) {
-    switch (status) {
-      case BookingStatusEnum.pending:
-        return Icons.access_time_rounded;
-      case BookingStatusEnum.checkIn:
-        return Icons.login_rounded;
-      case BookingStatusEnum.checkedOut:
-        return Icons.logout_rounded;
-      case BookingStatusEnum.canceled:
-        return Icons.cancel_outlined;
-      case BookingStatusEnum.waitingForPayment:
-        return Icons.payment_rounded;
+      case BookingStatusEnum.expired:
+        return AppColors.textMuted;
+      case BookingStatusEnum.noShow:
+        return AppColors.danger;
     }
   }
 }

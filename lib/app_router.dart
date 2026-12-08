@@ -12,6 +12,8 @@ import 'package:hotel_booking_app/screens/filter_hotel_screen.dart';
 import 'package:hotel_booking_app/screens/home_screen.dart';
 import 'package:hotel_booking_app/screens/hotel_list_screen.dart';
 import 'package:hotel_booking_app/screens/locations_screen.dart';
+import 'package:hotel_booking_app/data/model/auth/auth_resgister.dart';
+import 'package:hotel_booking_app/screens/forgot_password_screen.dart';
 import 'package:hotel_booking_app/screens/login_screen.dart';
 import 'package:hotel_booking_app/screens/main_menu_screen.dart';
 import 'package:hotel_booking_app/screens/map_screen.dart';
@@ -47,11 +49,26 @@ class AppRouter {
         },
       ),
       GoRoute(
+        path: '/forgot-password',
+        builder: (context, state) {
+          final String initialEmail = state.uri.queryParameters['email'] ?? '';
+          return ForgotPasswordScreen(initialEmail: initialEmail);
+        },
+      ),
+      GoRoute(
         path: "/password_reset",
         builder: (context, state) {
           final String email = state.uri.queryParameters['email'] ?? '';
+          final bool alreadySent = state.uri.queryParameters['sent'] == '1';
+          final AuthRegister? pendingRegister = state.extra is AuthRegister
+              ? state.extra as AuthRegister
+              : null;
 
-          return OtpVerificationScreen(email: email); // Th
+          return OtpVerificationScreen(
+            email: email,
+            alreadySent: alreadySent,
+            pendingRegister: pendingRegister,
+          );
         },
       ),
       GoRoute(
@@ -154,7 +171,15 @@ class AppRouter {
 
       GoRoute(
         path: "/calendar_detail",
-        builder: (context, state) => CalendarDetailScreen(),
+        builder: (context, state) {
+          final tabFromQuery = int.tryParse(
+            state.uri.queryParameters['tab'] ?? '',
+          );
+          final tabFromExtra = state.extra is int ? state.extra as int : null;
+          return CalendarDetailScreen(
+            initialTabIndex: tabFromQuery ?? tabFromExtra ?? 0,
+          );
+        },
       ),
 
       GoRoute(path: "/map", builder: (context, state) => const MapScreen()),
@@ -204,13 +229,19 @@ class AppRouter {
       if (!isLoggedIn &&
           (location != '/' &&
               location != '/register' &&
+              location != '/forgot-password' &&
               location != '/password_reset' &&
               location != '/reset-password')) {
         return '/';
       }
 
-      // Nếu đã login và đang ở trang login -> redirect về home
-      if (isLoggedIn && location == '/') {
+      // Nếu đã login và đang ở các trang Auth -> redirect về home
+      if (isLoggedIn &&
+          (location == '/' ||
+              location == '/register' ||
+              location == '/forgot-password' ||
+              location == '/password_reset' ||
+              location == '/reset-password')) {
         return '/home';
       }
 

@@ -17,6 +17,7 @@ class WebViewScreen extends StatefulWidget {
 class _WebViewScreenState extends State<WebViewScreen> {
   late final WebViewController controller;
   bool _hasHandledReturn = false;
+  int _loadingProgress = 0;
 
   @override
   void initState() {
@@ -24,8 +25,34 @@ class _WebViewScreenState extends State<WebViewScreen> {
 
     controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.white)
       ..setNavigationDelegate(
         NavigationDelegate(
+          onProgress: (int progress) {
+            if (mounted) {
+              setState(() => _loadingProgress = progress);
+            }
+          },
+          onPageFinished: (String url) async {
+            // Loại bỏ khoảng trắng thừa phía trên trang thanh toán VNPay trên Android WebView
+            if (url.contains('vnpayment.vn')) {
+              try {
+                await controller.runJavaScript('''
+                  (function() {
+                    var style = document.getElementById('vntravel-vnpay-fix');
+                    if (!style) {
+                      style = document.createElement('style');
+                      style.id = 'vntravel-vnpay-fix';
+                      style.innerHTML =
+                        'html, body { margin-top: 0 !important; padding-top: 0 !important; } ' +
+                        '.main, .box-main, .wrapper, .container, header, .header { margin-top: 0 !important; padding-top: 0 !important; }';
+                      document.head.appendChild(style);
+                    }
+                  })();
+                ''');
+              } catch (_) {}
+            }
+          },
           onNavigationRequest: (NavigationRequest request) async {
             final uri = Uri.tryParse(request.url);
             if (uri == null) {
@@ -75,7 +102,11 @@ class _WebViewScreenState extends State<WebViewScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         title: const Text('Thanh toán VNPay'),
         centerTitle: true,
         leading: IconButton(
@@ -88,8 +119,28 @@ class _WebViewScreenState extends State<WebViewScreen> {
           },
           icon: const Icon(Icons.arrow_back_ios_new),
         ),
+        bottom: _loadingProgress < 100
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(2),
+                child: LinearProgressIndicator(
+                  value: _loadingProgress / 100.0,
+                  minHeight: 2,
+                ),
+              )
+            : const PreferredSize(
+                preferredSize: Size.fromHeight(1),
+                child: Divider(height: 1, thickness: 1, color: Color(0xFFE5E7EB)),
+              ),
       ),
-      body: WebViewWidget(controller: controller),
+      body: SafeArea(
+        top: false,
+        bottom: true,
+        child: MediaQuery.removePadding(
+          context: context,
+          removeTop: true,
+          child: WebViewWidget(controller: controller),
+        ),
+      ),
     );
   }
 }

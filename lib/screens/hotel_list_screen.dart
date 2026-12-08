@@ -94,7 +94,7 @@ class _HotelListScreenState extends State<HotelListScreen> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.background,
         body: Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
@@ -132,9 +132,9 @@ class _HotelListScreenState extends State<HotelListScreen> {
             expandedHeight: 270,
             pinned: true,
             stretch: true,
-            backgroundColor: AppColors.surface,
+            backgroundColor: AppColors.background,
             foregroundColor: AppColors.textPrimary,
-            elevation: 0.5,
+            elevation: 0,
             leadingWidth: 64,
             leading: Padding(
               padding: const EdgeInsets.only(left: 14, top: 8, bottom: 8),

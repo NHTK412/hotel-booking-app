@@ -3,15 +3,27 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hotel_booking_app/app_state.dart';
 import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
+import 'package:hotel_booking_app/data/model/auth/auth_resgister.dart';
+import 'package:hotel_booking_app/data/model/auth/auth_response.dart';
 import 'package:hotel_booking_app/data/model/auth/verify_otp_response.dart';
 import 'package:hotel_booking_app/data/repositories/auth_repository.dart';
 import 'package:hotel_booking_app/data/service/auth_service.dart';
+import 'package:provider/provider.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
   final String email;
-  const OtpVerificationScreen({super.key, required this.email});
+  final bool alreadySent;
+  final AuthRegister? pendingRegister;
+
+  const OtpVerificationScreen({
+    super.key,
+    required this.email,
+    this.alreadySent = false,
+    this.pendingRegister,
+  });
 
   @override
   State<OtpVerificationScreen> createState() => _OtpVerificationScreenState();
@@ -37,14 +49,21 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   void initState() {
     super.initState();
     _startTimer(60);
-    _sendOtp();
+    if (!widget.alreadySent) {
+      _sendOtp();
+    }
   }
+
+  bool get _isRegisterMode => widget.pendingRegister != null;
 
   Future<void> _sendOtp() async {
     if (_isSending) return;
     setState(() => _isSending = true);
     try {
-      await AuthRepository(AuthService()).sendOtp(widget.email);
+      await AuthRepository(AuthService()).sendOtp(
+        widget.email,
+        purpose: _isRegisterMode ? 'REGISTER' : 'RESET_PASSWORD',
+      );
     } on DioException catch (e) {
       if (!mounted) return;
       final String msg = (e.response?.data is Map && e.response?.data['message'] != null)
@@ -89,6 +108,36 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
     setState(() => _isVerifying = true);
     try {
+      if (_isRegisterMode) {
+        final ApiResponse<AuthResponse> response = await AuthRepository(
+          AuthService(),
+        ).register(widget.pendingRegister!.copyWith(otp: otpCode));
+        if (!mounted) return;
+
+        if (response.code != null &&
+            response.code! >= 200 &&
+            response.code! < 300 &&
+            response.data != null) {
+          final AuthResponse authResponse = response.data!;
+          await context.read<AppState>().logIn(
+            authResponse.accessToken ?? "",
+            authResponse.userId,
+            refreshToken: authResponse.refreshToken,
+          );
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("Tạo tài khoản thành công! Chào mừng bạn đến với VnTravel."),
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(response.message ?? "Đăng ký thất bại.")),
+          );
+        }
+        return;
+      }
+
       final ApiResponse<VerifyOtpResponse> response =
           await AuthRepository(AuthService()).verifyOtp(widget.email, otpCode);
       if (!mounted) return;
@@ -156,9 +205,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                 child: const Icon(Icons.lock_person_rounded, size: 48, color: _primaryBlue),
               ),
               const SizedBox(height: 20),
-              const Text(
-                "Xác thực OTP",
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+              Text(
+                _isRegisterMode ? "Xác thực đăng ký" : "Xác thực OTP",
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
               ),
               const SizedBox(height: 8),
               const Text(
@@ -215,9 +264,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           height: 22,
                           child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
                         )
-                      : const Text(
-                          "XÁC THỰC MÃ OTP",
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                      : Text(
+                          _isRegisterMode ? "XÁC NHẬN & TẠO TÀI KHOẢN" : "XÁC THỰC MÃ OTP",
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                         ),
                 ),
               ),

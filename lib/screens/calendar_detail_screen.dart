@@ -18,7 +18,26 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class CalendarDetailScreen extends StatefulWidget {
-  const CalendarDetailScreen({super.key});
+  final int initialTabIndex;
+
+  const CalendarDetailScreen({super.key, this.initialTabIndex = 0});
+
+  static int tabIndexForStatus(BookingStatusEnum status) {
+    switch (status) {
+      case BookingStatusEnum.waitingForPayment:
+        return 0;
+      case BookingStatusEnum.confirmed:
+        return 1;
+      case BookingStatusEnum.checkIn:
+        return 2;
+      case BookingStatusEnum.checkedOut:
+        return 3;
+      case BookingStatusEnum.canceled:
+      case BookingStatusEnum.expired:
+      case BookingStatusEnum.noShow:
+        return 4;
+    }
+  }
 
   @override
   State<CalendarDetailScreen> createState() => _CalendarDetailScreenState();
@@ -50,10 +69,11 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 5,
+      initialIndex: widget.initialTabIndex.clamp(0, 4),
       child: Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(
-          backgroundColor: AppColors.surface,
+          backgroundColor: AppColors.background,
           elevation: 0,
           leading: IconButton(
             icon: const Icon(
@@ -104,7 +124,7 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
         body: TabBarView(
           children: [
             _buildListByStatus(BookingStatusEnum.waitingForPayment),
-            _buildListByStatus(BookingStatusEnum.pending),
+            _buildListByStatus(BookingStatusEnum.confirmed),
             _buildListByStatus(BookingStatusEnum.checkIn),
             _buildListByStatus(BookingStatusEnum.checkedOut),
             _buildListByStatus(BookingStatusEnum.canceled),
@@ -787,7 +807,7 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
                     ),
 
                     // Mã QR nhận phòng khi đơn đang chờ nhận
-                    if (booking.status == BookingStatusEnum.pending) ...[
+                    if (booking.status == BookingStatusEnum.confirmed) ...[
                       const SizedBox(height: 18),
                       _buildQRCodeSection(booking),
                     ],
@@ -1078,7 +1098,7 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
           bg: AppColors.waitingPaymentSoft,
           border: AppColors.waitingPaymentBorder,
         );
-      case BookingStatusEnum.pending:
+      case BookingStatusEnum.confirmed:
         return (
           label: 'Chờ nhận phòng',
           fg: AppColors.warningText,
@@ -1102,6 +1122,20 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
       case BookingStatusEnum.canceled:
         return (
           label: 'Đã hủy',
+          fg: AppColors.danger,
+          bg: AppColors.dangerSoft,
+          border: AppColors.dangerBorder,
+        );
+      case BookingStatusEnum.expired:
+        return (
+          label: 'Hết hạn',
+          fg: AppColors.textSecondary,
+          bg: AppColors.surfaceMuted,
+          border: AppColors.border,
+        );
+      case BookingStatusEnum.noShow:
+        return (
+          label: 'Không đến nhận',
           fg: AppColors.danger,
           bg: AppColors.dangerSoft,
           border: AppColors.dangerBorder,

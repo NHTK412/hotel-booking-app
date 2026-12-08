@@ -318,15 +318,13 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildForgotPassword() {
     return GestureDetector(
       onTap: () {
-        if (_email.text.isEmpty) {
-          _showErrorDialog("Vui lòng nhập email để đặt lại mật khẩu.");
-          return;
-        }
-
+        final String typedEmail = _email.text.trim();
         context.push(
           Uri(
-            path: "/password_reset",
-            queryParameters: {"email": _email.text},
+            path: "/forgot-password",
+            queryParameters: typedEmail.isNotEmpty
+                ? {"email": typedEmail}
+                : null,
           ).toString(),
         );
       },

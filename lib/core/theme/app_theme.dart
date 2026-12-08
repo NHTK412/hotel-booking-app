@@ -25,9 +25,10 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: AppColors.background,
       dividerColor: AppColors.border,
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.background,
         foregroundColor: AppColors.textPrimary,
         surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: true,
         titleTextStyle: TextStyle(
