@@ -8,6 +8,7 @@ import 'package:hotel_booking_app/data/model/roomtype/room_type_summary.dart';
 import 'package:hotel_booking_app/data/repositories/accommodation_repository.dart';
 import 'package:hotel_booking_app/data/service/accommodation_service.dart';
 import 'package:readmore/readmore.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class HotelListScreen extends StatefulWidget {
   final int accommodationId;
@@ -257,6 +258,8 @@ class _HotelListScreenState extends State<HotelListScreen> {
                       letterSpacing: -0.3,
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  _buildAddressCard(detail),
                   const SizedBox(height: 16),
                   const Divider(height: 1, color: AppColors.border),
                   const SizedBox(height: 16),
@@ -352,6 +355,142 @@ class _HotelListScreenState extends State<HotelListScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  String _formatFullAddress(AccommodationDetail detail) {
+    final String addr = (detail.address ?? '').trim();
+    final String city = (detail.city ?? '').trim();
+    if (addr.isEmpty && city.isEmpty) {
+      return 'Chưa cập nhật địa chỉ';
+    }
+    if (addr.isEmpty) return city;
+    if (city.isEmpty || addr.toLowerCase().contains(city.toLowerCase())) {
+      return addr;
+    }
+    return '$addr, $city';
+  }
+
+  Future<void> _openGoogleMaps(AccommodationDetail detail) async {
+    final double? lat = detail.latitude;
+    final double? lng = detail.longitude;
+    final String fullAddress = _formatFullAddress(detail);
+    final String name = (detail.accommodationName ?? '').trim();
+
+    final Uri mapsUri;
+    if (lat != null && lng != null && (lat != 0 || lng != 0)) {
+      mapsUri = Uri.parse(
+        'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
+      );
+    } else {
+      final String query = [
+        if (name.isNotEmpty) name,
+        if (fullAddress != 'Chưa cập nhật địa chỉ') fullAddress,
+      ].join(', ');
+      mapsUri = Uri.parse(
+        'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(query)}',
+      );
+    }
+
+    try {
+      final bool launched = await launchUrl(
+        mapsUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không thể mở Google Maps trên thiết bị này.'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Không thể mở Google Maps trên thiết bị này.'),
+        ),
+      );
+    }
+  }
+
+  Widget _buildAddressCard(AccommodationDetail detail) {
+    final String fullAddress = _formatFullAddress(detail);
+    final bool hasLocationData =
+        fullAddress != 'Chưa cập nhật địa chỉ' ||
+        (detail.latitude != null && detail.longitude != null);
+
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: hasLocationData ? () => _openGoogleMaps(detail) : null,
+        borderRadius: BorderRadius.circular(14),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.location_on_rounded,
+                color: AppColors.primary,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  fullAddress,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: AppColors.textSecondary,
+                    height: 1.35,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (hasLocationData) ...[
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primarySoft,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppColors.primaryBorder),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.directions_rounded,
+                        size: 15,
+                        color: AppColors.primary,
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        'Bản đồ',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
