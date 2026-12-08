@@ -3,6 +3,7 @@ import 'package:hotel_booking_app/app_state.dart';
 import 'package:hotel_booking_app/features/auth/presentation/splash_screen.dart';
 import 'package:hotel_booking_app/features/notification/presentation/notification_center_screen.dart';
 import 'package:hotel_booking_app/features/payment/presentation/payment_result_screen.dart';
+import 'package:hotel_booking_app/features/wallet/presentation/wallet_screen.dart';
 import 'package:hotel_booking_app/screens/booking_screen.dart';
 import 'package:hotel_booking_app/screens/calendar_detail_screen.dart';
 import 'package:hotel_booking_app/screens/calendar_screen.dart';
@@ -123,6 +124,10 @@ class AppRouter {
       GoRoute(
         path: "/notifications",
         builder: (context, state) => const NotificationCenterScreen(),
+      ),
+      GoRoute(
+        path: "/wallet",
+        builder: (context, state) => const WalletScreen(),
       ),
       GoRoute(
         path: "/payment-result/:bookingId",

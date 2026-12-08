@@ -10,6 +10,8 @@ import 'package:hotel_booking_app/data/repositories/booking_repostiory.dart';
 import 'package:hotel_booking_app/data/repositories/payment_repository.dart';
 import 'package:hotel_booking_app/data/service/booking_service.dart';
 import 'package:hotel_booking_app/data/service/payment_service.dart';
+import 'package:hotel_booking_app/features/payment/presentation/payment_result_screen.dart';
+import 'package:hotel_booking_app/features/wallet/data/wallet_repository.dart';
 import 'package:hotel_booking_app/screens/web_view_screen.dart';
 import 'package:intl/intl.dart';
 
@@ -26,6 +28,25 @@ class PaymentScreen extends StatefulWidget {
 
 class _PaymentScreenState extends State<PaymentScreen> {
   bool _isLoading = false; // Biến quản lý trạng thái loading
+  String _selectedProvider = 'VNPAY';
+  double _walletBalance = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWalletBalance();
+  }
+
+  Future<void> _loadWalletBalance() async {
+    try {
+      final wallet = await WalletRepository().getMyWallet();
+      if (mounted) {
+        setState(() => _walletBalance = wallet.availableBalance);
+      }
+    } catch (_) {
+      // Giữ mặc định 0đ nếu chưa tải được ví
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +90,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   const SizedBox(height: 25),
                   _customerInfoCard(),
                   const SizedBox(height: 25),
-                  _paymentMethodCard(),
+                  _paymentMethodCard(finalTotalPrice),
                   const SizedBox(height: 100), // Khoảng trống cho bottom bar
                 ],
               ),
@@ -249,49 +270,132 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  Widget _paymentMethodCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFF64BCE3), width: 1.5),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
+  Widget _paymentMethodCard(double finalPrice) {
+    final bool canUseWallet = _walletBalance >= finalPrice && finalPrice > 0;
+    return Column(
+      children: [
+        InkWell(
+          onTap: () => setState(() => _selectedProvider = 'VNPAY'),
+          borderRadius: BorderRadius.circular(15),
+          child: Container(
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF5FC),
-              borderRadius: BorderRadius.circular(10),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(
+                color: _selectedProvider == 'VNPAY'
+                    ? const Color(0xFF64BCE3)
+                    : const Color(0xFFE0E0E0),
+                width: 1.5,
+              ),
             ),
-            child: const Icon(
-              Icons.qr_code_2_rounded,
-              size: 28,
-              color: Color(0xFF005BAA),
-            ),
-          ),
-          const SizedBox(width: 15),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Text(
-                  "VNPay",
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF5FC),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.qr_code_2_rounded,
+                    size: 28,
+                    color: Color(0xFF005BAA),
+                  ),
                 ),
-                SizedBox(height: 2),
-                Text(
-                  "Thẻ ATM nội địa, QR Ngân hàng & Ví VNPay",
-                  style: TextStyle(fontSize: 12, color: Colors.black54),
+                const SizedBox(width: 15),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "VNPay",
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        "Thẻ ATM nội địa, QR Ngân hàng & Ví VNPay",
+                        style: TextStyle(fontSize: 12, color: Colors.black54),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  _selectedProvider == 'VNPAY'
+                      ? Icons.check_circle
+                      : Icons.radio_button_unchecked,
+                  color: const Color(0xFF64BCE3),
                 ),
               ],
             ),
           ),
-          const Icon(Icons.check_circle, color: Color(0xFF64BCE3)),
-        ],
-      ),
+        ),
+        const SizedBox(height: 12),
+        InkWell(
+          onTap: canUseWallet
+              ? () => setState(() => _selectedProvider = 'WALLET')
+              : null,
+          borderRadius: BorderRadius.circular(15),
+          child: Opacity(
+            opacity: canUseWallet ? 1.0 : 0.55,
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(
+                  color: _selectedProvider == 'WALLET'
+                      ? const Color(0xFF059669)
+                      : const Color(0xFFE0E0E0),
+                  width: 1.5,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.account_balance_wallet_rounded,
+                      size: 26,
+                      color: Color(0xFF059669),
+                    ),
+                  ),
+                  const SizedBox(width: 15),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          "Ví nội bộ",
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          "Số dư khả dụng: ${NumberFormat("#,###").format(_walletBalance.round())} VND"
+                          "${canUseWallet ? '' : ' (Chưa đủ số dư)'}",
+                          style: const TextStyle(fontSize: 12, color: Colors.black54),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    _selectedProvider == 'WALLET'
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
+                    color: const Color(0xFF059669),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -429,12 +533,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
       if (result.code == 200 && result.data != null) {
         final int bookingId = result.data!.bookingId;
 
-        // B3: Gọi API Tạo giao dịch thanh toán VNPay
+        // B3: Gọi API Tạo giao dịch thanh toán (VNPay hoặc Ví nội bộ)
         final CreatePaymentOrderRequest paymentRequest =
             CreatePaymentOrderRequest(
               bookingId: bookingId,
               description: "Thanh toan don dat phong #$bookingId",
-              provider: 'VNPAY',
+              provider: _selectedProvider,
             );
 
         ApiResponse<PaymentOrderResponse> paymentResult =
@@ -442,22 +546,32 @@ class _PaymentScreenState extends State<PaymentScreen> {
               paymentService: PaymentService(),
             ).createPaymentOrder(paymentRequest);
 
-        if (paymentResult.code == 200 &&
-            paymentResult.data != null &&
-            paymentResult.data!.paymentUrl.isNotEmpty) {
-          final paymentUrl = paymentResult.data!.paymentUrl;
+        if (paymentResult.code == 200 && paymentResult.data != null) {
+          if (_selectedProvider == 'WALLET') {
+            if (mounted) {
+              Navigator.of(context).pushReplacement(
+                MaterialPageRoute(
+                  builder: (context) => PaymentResultScreen(bookingId: bookingId),
+                ),
+              );
+            }
+          } else if (paymentResult.data!.paymentUrl.isNotEmpty) {
+            final paymentUrl = paymentResult.data!.paymentUrl;
 
-          if (mounted) {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (context) =>
-                    WebViewScreen(url: paymentUrl, bookingId: bookingId),
-              ),
-            );
+            if (mounted) {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) =>
+                      WebViewScreen(url: paymentUrl, bookingId: bookingId),
+                ),
+              );
+            }
+          } else {
+            _showErrorDialog("Không nhận được đường dẫn thanh toán từ VNPay.");
           }
         } else {
           _showErrorDialog(
-            "Lỗi tạo cổng thanh toán VNPay: ${paymentResult.message}",
+            "Lỗi tạo giao dịch thanh toán: ${paymentResult.message}",
           );
         }
       } else {
