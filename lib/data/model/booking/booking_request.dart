@@ -23,6 +23,7 @@ class BookingRequest {
   // final double finalPrice;
 
   final int roomTypeId;
+  final String? voucherCode;
 
   BookingRequest({
     required this.customerName,
@@ -34,6 +35,7 @@ class BookingRequest {
     // required this.discountedPrice,
     // required this.finalPrice,
     required this.roomTypeId,
+    this.voucherCode,
   });
 
   Map<String, dynamic> toJson() {
@@ -50,6 +52,8 @@ class BookingRequest {
       // 'discountedPrice': discountedPrice,
       // 'finalPrice': finalPrice,
       'roomTypeId': roomTypeId,
+      if (voucherCode != null && voucherCode!.trim().isNotEmpty)
+        'voucherCode': voucherCode!.trim(),
     };
   }
 }

@@ -67,4 +67,40 @@ class UserRepository {
       rethrow;
     }
   }
+
+  Future<ApiResponse<UserResponse>> updatePhoneInProfile({
+    required UserResponse currentUser,
+    required String phone,
+  }) async {
+    String? mappedGender;
+    switch (currentUser.gender?.trim()) {
+      case 'Nam':
+      case 'MALE':
+        mappedGender = 'MALE';
+      case 'Nữ':
+      case 'FEMALE':
+        mappedGender = 'FEMALE';
+      case 'Khác':
+      case 'OTHER':
+        mappedGender = 'OTHER';
+      default:
+        mappedGender = null;
+    }
+
+    final response = await userService.updateUserProfilePartial(
+      name: currentUser.name,
+      phone: phone,
+      email: currentUser.email,
+      gender: mappedGender,
+      birthday: currentUser.birthday,
+      address: currentUser.address,
+      avatarUrl: currentUser.avatarUrl,
+    );
+
+    return ApiResponse<UserResponse>.fromJson(
+      response.statusCode,
+      response.data,
+      (data) => UserResponse.fromJson(data),
+    );
+  }
 }
