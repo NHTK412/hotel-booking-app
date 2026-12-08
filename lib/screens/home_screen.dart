@@ -4,137 +4,120 @@ import 'package:geocoding/geocoding.dart'
     show Placemark, placemarkFromCoordinates;
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hotel_booking_app/config/app_config.dart';
 import 'package:hotel_booking_app/core/network/app_client.dart';
-import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:hotel_booking_app/core/storage/secure_token_storage.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
+import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
+import 'package:hotel_booking_app/data/model/accommodation/accommodation_summary.dart';
+import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/repositories/accommodation_repository.dart';
 import 'package:hotel_booking_app/data/service/accommodation_service.dart';
 import 'package:hotel_booking_app/data/service/location_servider.dart';
-
-import '../data/model/accommodation/accommodation_summary.dart';
-import '../data/model/api_response.dart';
-import 'package:hotel_booking_app/core/theme/app_colors.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  State<StatefulWidget> createState() {
-    return _HomeScreenState();
-  }
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
   final AccommodationRepository _accommodationRepository =
       AccommodationRepository(AccommodationService());
 
-  // Future cho danh sách dữ liệu
   late Future<ApiResponse<List<AccommodationSummary>>> _nearbyFuture;
   late Future<ApiResponse<List<AccommodationSummary>>> _popularFuture;
-
-  // Future cho vị trí (để hiển thị trên Header)
   late Future<Map<String, dynamic>> _locationFuture;
 
-  late String currentLocation;
-  late int typeAccommodationSelect;
-
-  // [FIX 1] Chuyển thành nullable để tránh lỗi "Field accessed before initialization"
+  String currentLocation = 'Đang xác định vị trí...';
+  int typeAccommodationSelect = 0;
   int? locationId;
 
-  final List<Map<String, dynamic>> types = [
-    {"icon": Icons.hotel_outlined, "label": "Khách sạn", "id": 1, "json": "HOTEL"},
+  static const List<Map<String, dynamic>> types = [
     {
-      "icon": Icons.house_outlined,
-      "label": "Homestay",
-      "id": 2,
-      "json": "HOMESTAY",
+      'icon': Icons.hotel_outlined,
+      'label': 'Khách sạn',
+      'id': 1,
+      'json': 'HOTEL',
     },
     {
-      "icon": Icons.apartment_outlined,
-      "label": "Căn hộ",
-      "id": 3,
-      "json": "APARTMENT",
+      'icon': Icons.house_outlined,
+      'label': 'Homestay',
+      'id': 2,
+      'json': 'HOMESTAY',
     },
-    {"icon": Icons.hotel, "label": "Nhà nghỉ", "id": 4, "json": "HOSTEL"},
     {
-      "icon": Icons.beach_access_outlined,
-      "label": "Khu nghỉ dưỡng",
-      "id": 5,
-      "json": "RESORT",
+      'icon': Icons.apartment_outlined,
+      'label': 'Căn hộ',
+      'id': 3,
+      'json': 'APARTMENT',
+    },
+    {
+      'icon': Icons.bed_outlined,
+      'label': 'Nhà nghỉ',
+      'id': 4,
+      'json': 'HOSTEL',
+    },
+    {
+      'icon': Icons.beach_access_outlined,
+      'label': 'Khu nghỉ dưỡng',
+      'id': 5,
+      'json': 'RESORT',
     },
   ];
 
-  String? toNullIfBlank(String? value) {
+  String? _toNullIfBlank(String? value) {
     if (value == null) return null;
-    if (value.trim().isEmpty) return null;
-    return value.trim();
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
   }
 
   Future<Map<String, dynamic>> _fetchLocations() async {
     try {
       final Position position = await LocationServider.getCurrentLocation();
+      final double latitude = position.latitude;
+      final double longitude = position.longitude;
 
-      double latitude = position.latitude;
-      double longitude = position.longitude;
-
-      List<Placemark> placemarks = await placemarkFromCoordinates(
+      final List<Placemark> placemarks = await placemarkFromCoordinates(
         latitude,
         longitude,
       );
 
-      Placemark place = placemarks.first;
-
-      String? sub =
-          toNullIfBlank(place.subAdministrativeArea) ??
-          toNullIfBlank(place.locality);
-
-      String? ad = toNullIfBlank(place.administrativeArea);
-
+      final Placemark place = placemarks.first;
+      final String? sub =
+          _toNullIfBlank(place.subAdministrativeArea) ??
+          _toNullIfBlank(place.locality);
+      String? ad = _toNullIfBlank(place.administrativeArea);
       if (ad != null) {
         ad = ad.replaceAll(RegExp(r'^(Tỉnh|Thành phố)\s*'), '');
       }
 
-      debugPrint("subAdministrativeArea: $sub");
-      debugPrint("administrativeArea: $ad");
-
-      Map<String, dynamic> queryParameters = {
-        "subAdministrativeArea": sub,
-        "administrativeArea": ad,
-        "longitude": longitude,
-        "latitude": latitude,
-      };
-
-      queryParameters.removeWhere((key, value) => value == null);
+      final Map<String, dynamic> queryParameters = {
+        'subAdministrativeArea': sub,
+        'administrativeArea': ad,
+        'longitude': longitude,
+        'latitude': latitude,
+      }..removeWhere((key, value) => value == null);
 
       final String? accessToken =
           await SecureTokenStorage.instance.getAccessToken();
-
       if (accessToken == null || accessToken.isEmpty) {
-        throw Exception("Access token is null or empty");
+        return {};
       }
 
       final response = await ApiClient().dio.get(
-        "locations/me",
+        'locations/me',
         queryParameters: queryParameters,
       );
 
       final data = response.data['data'];
+      if (data == null) return {};
 
-      if (data == null) {
-        throw Exception("API trả data null");
-      }
-
-      String label = "${data['districtName']}, ${data['provinceName']}";
-
-      // Trả về map dữ liệu để hàm _initData xử lý
+      final String label = "${data['districtName']}, ${data['provinceName']}";
       return {'label': label, 'locationId': data['locationId']};
-    } on DioException catch (e) {
-      debugPrint("Lỗi API: ${e.response?.data ?? e.message}");
+    } on DioException {
       return {};
-    } catch (e, stackTrace) {
-      debugPrint("Lỗi không xác định: $e");
-      debugPrintStack(stackTrace: stackTrace);
+    } catch (_) {
       return {};
     }
   }
@@ -142,102 +125,286 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    currentLocation = "Đang xác định vị trí...";
-    typeAccommodationSelect = 0;
-
-    // [FIX 2] Khởi tạo Future rỗng ban đầu để UI không bị crash khi chưa có ID
     _nearbyFuture = Future.value(
-      ApiResponse(success: true, message: " ", code: 200, data: []),
+      ApiResponse(success: true, message: '', code: 200, data: []),
     );
-
     _popularFuture = Future.value(
-      ApiResponse(success: true, message: " ", code: 200, data: []),
+      ApiResponse(success: true, message: '', code: 200, data: []),
     );
-
-    // Bắt đầu quy trình lấy dữ liệu
     _initData();
   }
 
-  // [FIX 3] Hàm quản lý luồng dữ liệu tuần tự
   Future<void> _initData() async {
-    // 1. Gán Future lấy location
     _locationFuture = _fetchLocations();
 
     try {
-      // 2. Đợi kết quả location
       final locationData = await _locationFuture;
+      if (!mounted) return;
 
-      if (locationData.containsKey('locationId') && mounted) {
+      if (locationData.containsKey('locationId') &&
+          locationData['locationId'] != null) {
         setState(() {
-          // 3. Cập nhật state khi có ID
-          locationId = locationData['locationId'];
-          currentLocation = locationData['label'] ?? "Unknown";
-
-          // 4. Gọi API lấy danh sách phòng dựa trên ID vừa có
-          _refreshAccommodationData(locationId!);
+          locationId = locationData['locationId'] as int?;
+          currentLocation =
+              (locationData['label'] as String?) ?? 'Việt Nam';
+          _refreshAccommodationData(locationId);
+        });
+      } else {
+        setState(() {
+          locationId = null;
+          currentLocation = 'Khám phá toàn quốc';
+          _refreshAccommodationData(null);
         });
       }
-    } catch (e) {
-      debugPrint("Lỗi khởi tạo dữ liệu: $e");
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        locationId = null;
+        currentLocation = 'Khám phá toàn quốc';
+        _refreshAccommodationData(null);
+      });
     }
   }
 
-  // [FIX 4] Hàm gọi API Accommodations tách riêng để tái sử dụng
-  void _refreshAccommodationData(int locId) {
+  void _refreshAccommodationData(int? locId) {
+    final String selectedType = types[typeAccommodationSelect]['json'] as String;
     _nearbyFuture = _accommodationRepository.getAllAccommodations(
       page: 0,
       size: 10,
       sortBy: false,
-      type: types[typeAccommodationSelect]["json"],
+      type: selectedType,
       locationId: locId,
     );
 
     _popularFuture = _accommodationRepository.getAllAccommodations(
       page: 0,
-      size: 5,
+      size: 6,
       sortBy: true,
-      type: types[typeAccommodationSelect]["json"],
+      type: selectedType,
       locationId: locId,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Scaffold(
-        backgroundColor: Colors.grey[50], // Màu nền nhẹ nhàng
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 25.0, vertical: 15.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: _initData,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHeader(),
+                const SizedBox(height: 16),
+                _buildSearchTriggerBar(),
+                const SizedBox(height: 18),
+                _buildCategoryList(),
+                const SizedBox(height: 24),
+                _buildSectionTitle(
+                  title: locationId != null
+                      ? 'Gần vị trí của bạn'
+                      : 'Gợi ý dành cho bạn',
+                  actionLabel: 'Bản đồ',
+                  onTap: () => context.push('/map'),
+                ),
+                const SizedBox(height: 12),
+                _buildNearbyList(),
+                const SizedBox(height: 24),
+                _buildSectionTitle(
+                  title: 'Chỗ nghỉ nổi bật',
+                  actionLabel: 'Tìm phòng',
+                  onTap: () => context.push('/filter'),
+                ),
+                const SizedBox(height: 12),
+                _buildPopularList(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Row(
+      children: [
+        Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => context.push('/map'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Vị trí hiện tại',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  FutureBuilder<Map<String, dynamic>>(
+                    future: _locationFuture,
+                    builder: (context, snapshot) {
+                      final displayLocation =
+                          snapshot.connectionState == ConnectionState.waiting
+                          ? 'Đang xác định vị trí...'
+                          : currentLocation;
+                      return Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on_rounded,
+                            color: AppColors.primary,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              displayLocation,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15.5,
+                                color: AppColors.textPrimary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 18,
+                            color: AppColors.textSecondary,
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _buildHeaderIconButton(
+          icon: Icons.map_outlined,
+          tooltip: 'Bản đồ khách sạn',
+          onTap: () => context.push('/map'),
+        ),
+        const SizedBox(width: 8),
+        _buildHeaderIconButton(
+          icon: Icons.notifications_none_rounded,
+          tooltip: 'Thông báo',
+          onTap: () => context.push('/notifications'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHeaderIconButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Tooltip(
+          message: tooltip,
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Icon(icon, size: 22, color: AppColors.textPrimary),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchTriggerBar() {
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => context.push('/search'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Row(
             children: [
-              // 1. Header (Vị trí & Tìm kiếm)
-              _buildHeader(),
-
-              const SizedBox(height: 25),
-
-              // 2. Danh mục (Horizontal List)
-              _buildCategoryList(),
-
-              const SizedBox(height: 25),
-
-              // 3. Section: Vị trí gần (Horizontal List)
-              _buildSectionTitle(
-                title: "Vị Trí Gần",
-                onTap: () => context.push("/filter"),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.search_rounded,
+                  color: AppColors.primary,
+                  size: 20,
+                ),
               ),
-              const SizedBox(height: 15),
-              _buildNearbyList(),
-
-              const SizedBox(height: 25),
-
-              // 4. Section: Khách sạn nổi bật (Vertical List)
-              _buildSectionTitle(
-                title: "Khách sạn nổi bật",
-                // onTap: () => context.push("/filter"),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Bạn muốn đi đâu?',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Tìm khách sạn, điểm đến, ngày lưu trú...',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textMuted,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 15),
-              _buildPopularList(),
+              IconButton(
+                onPressed: () => context.push('/filter'),
+                tooltip: 'Lọc phòng trống',
+                icon: const Icon(
+                  Icons.tune_rounded,
+                  color: AppColors.primary,
+                  size: 22,
+                ),
+              ),
             ],
           ),
         ),
@@ -245,163 +412,58 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==================== WIDGET BUILDER METHODS ====================
-
-  /// Widget Header: Hiển thị vị trí và nút tìm kiếm
-  Widget _buildHeader() {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                "Vị Trí Hiện Tại",
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey,
-                ),
-              ),
-              const SizedBox(height: 6),
-              // Sử dụng FutureBuilder để hiển thị trạng thái loading của Location
-              FutureBuilder(
-                future: _locationFuture,
-                builder: (context, snapshot) {
-                  // Chỉ cần xử lý hiển thị, logic gán biến đã làm ở _initData
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Text(
-                      "Đang tải...",
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    );
-                  }
-
-                  return GestureDetector(
-                    onTap: () {
-                      // TODO: Mở màn hình chọn vị trí
-                    },
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on,
-                          color: AppColors.primary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            currentLocation, // Biến này đã được update ở _initData
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 10),
-        // Nút Search
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.shade200),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.03),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: IconButton(
-            onPressed: () => context.push("/search"),
-            icon: const Icon(Icons.search, size: 28, color: Colors.black87),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Widget Category: Danh sách loại phòng
   Widget _buildCategoryList() {
     return SizedBox(
-      height: 45,
+      height: 44,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: types.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (context, index) {
           final bool isSelected = index == typeAccommodationSelect;
-          return GestureDetector(
-            onTap: () {
-              // [FIX 5] Chỉ gọi API khi đã có locationId
-              if (locationId == null) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text("Đang xác định vị trí, vui lòng đợi..."),
+          return Material(
+            color: isSelected ? AppColors.primary : AppColors.surface,
+            borderRadius: BorderRadius.circular(22),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(22),
+              onTap: () {
+                setState(() {
+                  typeAccommodationSelect = index;
+                  _refreshAccommodationData(locationId);
+                });
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(
+                    color: isSelected ? AppColors.primary : AppColors.border,
                   ),
-                );
-                return;
-              }
-
-              setState(() {
-                typeAccommodationSelect = index;
-                // Gọi hàm làm mới dữ liệu
-                _refreshAccommodationData(locationId!);
-              });
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOut,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : Colors.white,
-                borderRadius: BorderRadius.circular(15),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: AppColors.primary.withOpacity(0.4),
-                          blurRadius: 8,
-                          offset: const Offset(0, 4),
-                        ),
-                      ]
-                    : [
-                        BoxShadow(
-                          color: Colors.grey.withOpacity(0.1),
-                          blurRadius: 4,
-                        ),
-                      ],
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    types[index]["icon"],
-                    color: isSelected ? Colors.white : Colors.black87,
-                    size: 20,
-                  ),
-                  if (isSelected) ...[
-                    const SizedBox(width: 8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      types[index]['icon'] as IconData,
+                      color: isSelected ? Colors.white : AppColors.primary,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 7),
                     Text(
-                      types[index]["label"],
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                      types[index]['label'] as String,
+                      style: TextStyle(
+                        color: isSelected
+                            ? Colors.white
+                            : AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
                       ),
                     ),
                   ],
-                ],
+                ),
               ),
             ),
           );
@@ -410,251 +472,210 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Widget Title Section: Tiêu đề và nút xem thêm
-  Widget _buildSectionTitle({required String title, VoidCallback? onTap}) {
+  Widget _buildSectionTitle({
+    required String title,
+    String? actionLabel,
+    VoidCallback? onTap,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           title,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+          ),
         ),
-        if (onTap != null)
-          GestureDetector(
-            onTap: onTap,
-            child: const Text(
-              "Tìm phòng",
-              style: TextStyle(
-                fontSize: 14,
-                color: AppColors.primary,
-                fontWeight: FontWeight.w500,
-              ),
+        if (onTap != null && actionLabel != null)
+          TextButton(
+            onPressed: onTap,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              minimumSize: const Size(0, 32),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  actionLabel,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                const Icon(Icons.chevron_right_rounded, size: 18),
+              ],
             ),
           ),
       ],
     );
   }
 
-  /// Widget List Nearby: Danh sách nằm ngang
   Widget _buildNearbyList() {
     return SizedBox(
-      height: 310, // Chiều cao đủ để chứa ảnh và thông tin giá
+      height: 292,
       child: FutureBuilder<ApiResponse<List<AccommodationSummary>>>(
         future: _nearbyFuture,
         builder: (context, snapshot) {
-          // 1. Trạng thái đang tải
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const SizedBox(
-              height: 250,
-              child: Center(child: CircularProgressIndicator()),
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
             );
           }
 
-          // [FIX Logic] Nếu đang đợi Location (locationId == null) thì vẫn hiện loading hoặc trống
-          if (locationId == null) {
-            return const SizedBox(
-              height: 250,
-              child: Center(child: Text("Đang tải dữ liệu vị trí...")),
-            );
-          }
-
-          // Kiểm tra các điều kiện lỗi hoặc rỗng
           final bool isError = snapshot.hasError;
-          final bool noData =
-              !snapshot.hasData ||
-              snapshot.data?.data == null ||
-              snapshot.data!.data!.isEmpty;
+          final data = snapshot.data?.data ?? [];
 
-          // 2. Trạng thái Lỗi hoặc Không có dữ liệu
-          if (isError || noData) {
-            return Container(
-              height: 250,
-              width: double.infinity,
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              // decoration: BoxDecoration(
-              //   color: Colors.grey[50],
-              //   borderRadius: BorderRadius.circular(16),
-              //   border: Border.all(color: Colors.grey[200]!),
-              // ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    isError
-                        ? Icons.wifi_off_rounded
-                        : Icons.location_off_rounded,
-                    size: 60,
-                    color: Colors.grey[400],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    isError
-                        ? "Đã xảy ra lỗi kết nối"
-                        : "Không tìm thấy chỗ nghỉ nào gần đây",
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.grey[600],
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  if (isError)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12.0),
-                      child: TextButton.icon(
-                        onPressed: () {
-                          if (locationId != null)
-                            _refreshAccommodationData(locationId!);
-                        },
-                        icon: const Icon(Icons.refresh, size: 18),
-                        label: const Text("Thử lại"),
-                      ),
-                    ),
-                ],
-              ),
+          if (isError || data.isEmpty) {
+            return _buildEmptyBox(
+              icon: isError
+                  ? Icons.wifi_off_rounded
+                  : Icons.hotel_class_outlined,
+              message: isError
+                  ? 'Không thể kết nối máy chủ.'
+                  : 'Chưa có chỗ nghỉ phù hợp trong khu vực này.',
+              onRetry: isError ? _initData : null,
             );
           }
 
-          // 3. Trạng thái có dữ liệu (Success)
-          final data = snapshot.data!.data!;
-          return SizedBox(
-            height: 280,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              itemCount: data.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 15),
-              itemBuilder: (context, index) => _createNearbyCard(data[index]),
-            ),
+          return ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            itemCount: data.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 14),
+            itemBuilder: (context, index) => _createNearbyCard(data[index]),
           );
         },
       ),
     );
   }
 
-  /// Widget List Popular: Danh sách dọc
   Widget _buildPopularList() {
     return FutureBuilder<ApiResponse<List<AccommodationSummary>>>(
       future: _popularFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 30),
-              child: CircularProgressIndicator(),
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 28),
+            child: Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
             ),
           );
-        }
-
-        if (locationId == null) {
-          return const SizedBox.shrink(); // Ẩn đi nếu chưa có vị trí
         }
 
         final bool isError = snapshot.hasError;
-        final bool noData =
-            !snapshot.hasData ||
-            snapshot.data?.data == null ||
-            snapshot.data!.data!.isEmpty;
+        final data = snapshot.data?.data ?? [];
 
-        if (isError || noData) {
-          return Container(
-            width: double.infinity,
-            margin: const EdgeInsets.symmetric(vertical: 10),
-            padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
-            // decoration: BoxDecoration(
-            //   color: Colors.grey.withOpacity(0.05),
-            //   borderRadius: BorderRadius.circular(12),
-            //   border: Border.all(color: Colors.grey.withOpacity(0.2)),
-            // ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  isError
-                      ? Icons.error_outline_rounded
-                      : Icons.star_border_rounded,
-                  size: 50,
-                  color: Colors.grey[400],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  isError
-                      ? "Không thể tải danh sách phổ biến"
-                      : "Chưa có địa điểm nổi bật nào",
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.grey[600],
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                if (isError)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: InkWell(
-                      onTap: () {
-                        if (locationId != null)
-                          _refreshAccommodationData(locationId!);
-                      },
-                      child: Text(
-                        "Nhấn để thử lại",
-                        style: TextStyle(
-                          color: Theme.of(context).primaryColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+        if (isError || data.isEmpty) {
+          return _buildEmptyBox(
+            icon: isError
+                ? Icons.error_outline_rounded
+                : Icons.star_border_rounded,
+            message: isError
+                ? 'Không thể tải danh sách chỗ nghỉ nổi bật.'
+                : 'Chưa có chỗ nghỉ nổi bật nào cho danh mục này.',
+            onRetry: isError ? _initData : null,
           );
         }
 
-        final data = snapshot.data!.data!;
         return ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: data.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 15),
+          separatorBuilder: (_, __) => const SizedBox(height: 12),
           itemBuilder: (context, index) => _createPopularCard(data[index]),
         );
       },
     );
   }
 
-  // ==================== ITEM CARD WIDGETS ====================
+  Widget _buildEmptyBox({
+    required IconData icon,
+    required String message,
+    VoidCallback? onRetry,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 42, color: AppColors.textMuted),
+          const SizedBox(height: 10),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13.5,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Thử lại'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
-  /// Card cho danh sách ngang (Vị trí gần)
   Widget _createNearbyCard(AccommodationSummary item) {
+    final double rating = item.averageRating ?? 0.0;
+
     return GestureDetector(
-      onTap: () => context.push("/accommodation/${item.accommodationId}"),
+      onTap: () => context.push('/accommodation/${item.accommodationId}'),
       child: Container(
-        width: 260,
+        width: 264,
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // --- 1. Ảnh + Badge giảm giá ---
             Stack(
               children: [
                 ClipRRect(
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(20),
-                    topRight: Radius.circular(20),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(17),
                   ),
                   child: Image.network(
                     MediaUrlResolver.resolve(item.image),
-                    height: 160,
+                    height: 152,
                     width: double.infinity,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      height: 160,
-                      color: Colors.grey[200],
-                      child: const Icon(Icons.broken_image, color: Colors.grey),
+                    errorBuilder: (_, __, ___) => Container(
+                      height: 152,
+                      color: AppColors.surfaceMuted,
+                      child: const Center(
+                        child: Icon(
+                          Icons.hotel_outlined,
+                          size: 40,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -668,100 +689,128 @@ class _HomeScreenState extends State<HomeScreen> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.redAccent,
+                        color: AppColors.danger,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         item.getDiscountLabel(),
                         style: const TextStyle(
                           color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11.5,
                         ),
+                      ),
+                    ),
+                  ),
+                if (rating > 0)
+                  Positioned(
+                    top: 10,
+                    right: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.68),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.star_rounded,
+                            color: AppColors.accent,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            rating.toStringAsFixed(1),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
               ],
             ),
-
-            // --- 2. Thông tin chi tiết ---
-            Padding(
-              padding: const EdgeInsets.all(12.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          item.accommodationName ?? "Unknown",
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black87,
-                          ),
-                          overflow: TextOverflow.ellipsis,
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.accommodationName ?? 'Chưa có tên',
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 14,
+                          color: AppColors.textMuted,
                         ),
-                      ),
-                      Row(
-                        children: [
-                          const Icon(Icons.star, color: Colors.amber, size: 18),
-                          const SizedBox(width: 4),
-                          Text(
-                            "${item.averageRating ?? 0.0}",
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    item.address ?? "Chưa cập nhật địa chỉ",
-                    style: TextStyle(fontSize: 12, color: Colors.grey[500]),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 10),
-
-                  // --- 3. Giá tiền ---
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (item.hasDiscount)
-                        Text(
-                          "${item.getOriginalPriceToString()} VNĐ",
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey,
-                            decoration: TextDecoration.lineThrough,
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Text(
+                            item.address ?? 'Chưa cập nhật địa chỉ',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                      Row(
+                      ],
+                    ),
+                    const Spacer(),
+                    if (item.hasDiscount)
+                      Text(
+                        '${item.getOriginalPriceToString()} đ',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textMuted,
+                          decoration: TextDecoration.lineThrough,
+                        ),
+                      ),
+                    RichText(
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      text: TextSpan(
                         children: [
-                          Text(
-                            "${item.getFinalPriceToString()} VNĐ",
-                            style: TextStyle(
-                              color: item.hasDiscount
-                                  ? Colors.redAccent
-                                  : AppColors.primary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
+                          TextSpan(
+                            text: '${item.getFinalPriceToString()} đ',
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16.5,
                             ),
                           ),
-                          Text(
-                            " / đêm",
+                          const TextSpan(
+                            text: ' / đêm',
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.grey[400],
+                              color: AppColors.textMuted,
                             ),
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -770,18 +819,19 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Card cho danh sách dọc (Nổi bật)
   Widget _createPopularCard(AccommodationSummary item) {
+    final double rating = item.averageRating ?? 0.0;
+
     return GestureDetector(
-      onTap: () => context.push("/accommodation/${item.accommodationId}"),
+      onTap: () => context.push('/accommodation/${item.accommodationId}'),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(15),
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
           boxShadow: [
             BoxShadow(
-              color: Colors.grey.withOpacity(0.08),
-              spreadRadius: 1,
+              color: Colors.black.withValues(alpha: 0.03),
               blurRadius: 8,
               offset: const Offset(0, 3),
             ),
@@ -790,21 +840,23 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.all(10),
         child: Row(
           children: [
-            // Ảnh nhỏ bên trái
             Stack(
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Image.network(
                     MediaUrlResolver.resolve(item.image),
-                    width: 100,
-                    height: 100,
+                    width: 102,
+                    height: 102,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      width: 100,
-                      height: 100,
-                      color: Colors.grey[200],
-                      child: const Icon(Icons.broken_image),
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 102,
+                      height: 102,
+                      color: AppColors.surfaceMuted,
+                      child: const Icon(
+                        Icons.hotel_outlined,
+                        color: AppColors.textMuted,
+                      ),
                     ),
                   ),
                 ),
@@ -818,103 +870,128 @@ class _HomeScreenState extends State<HomeScreen> {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.redAccent.withOpacity(0.9),
+                        color: AppColors.danger,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         item.getDiscountLabel(),
                         style: const TextStyle(
                           color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 10.5,
                         ),
                       ),
                     ),
                   ),
               ],
             ),
-            const SizedBox(width: 15),
-
-            // Thông tin bên phải
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: Text(
-                          item.accommodationName ?? "Unknown",
+                          item.accommodationName ?? 'Chưa có tên',
                           style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
                           ),
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      Row(
-                        children: [
-                          const Icon(Icons.star, color: Colors.amber, size: 16),
-                          const SizedBox(width: 4),
-                          Text(
-                            "${item.averageRating ?? 0.0}",
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
+                      if (rating > 0) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
                           ),
-                        ],
-                      ),
+                          decoration: BoxDecoration(
+                            color: AppColors.starSoft,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppColors.starBorder),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.star_rounded,
+                                color: AppColors.star,
+                                size: 13,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                rating.toStringAsFixed(1),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 11.5,
+                                  color: AppColors.starText,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    item.address ?? "Chưa cập nhật địa chỉ",
-                    style: TextStyle(fontSize: 12, color: Colors.grey[500]),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Giá tiền
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 5),
+                  Row(
                     children: [
-                      if (item.hasDiscount)
-                        Text(
-                          "${item.getOriginalPriceToString()} VNĐ",
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 14,
+                        color: AppColors.textMuted,
+                      ),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: Text(
+                          item.address ?? 'Chưa cập nhật địa chỉ',
                           style: const TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey,
-                            decoration: TextDecoration.lineThrough,
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
                           ),
-                        ),
-                      RichText(
-                        text: TextSpan(
-                          children: [
-                            TextSpan(
-                              text: "${item.getFinalPriceToString()} VNĐ",
-                              style: TextStyle(
-                                color: item.hasDiscount
-                                    ? Colors.redAccent
-                                    : AppColors.primary,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                            TextSpan(
-                              text: ' / đêm',
-                              style: TextStyle(
-                                color: Colors.grey[400],
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (item.hasDiscount)
+                    Text(
+                      '${item.getOriginalPriceToString()} đ',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textMuted,
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                  RichText(
+                    text: TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '${item.getFinalPriceToString()} đ',
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const TextSpan(
+                          text: ' / đêm',
+                          style: TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

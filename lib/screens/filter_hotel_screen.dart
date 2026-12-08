@@ -1,33 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hotel_booking_app/config/app_config.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
-import 'package:hotel_booking_app/data/model/roomtype/room_type_detail.dart';
 import 'package:hotel_booking_app/data/model/roomtype/room_type_summary.dart';
-import 'package:hotel_booking_app/data/repositories/location_repository.dart';
 import 'package:hotel_booking_app/data/repositories/room_type_repository.dart';
-import 'package:hotel_booking_app/data/service/location_service.dart';
 import 'package:hotel_booking_app/data/service/room_type_service.dart';
 import 'package:intl/intl.dart';
-import 'package:hotel_booking_app/core/theme/app_colors.dart';
 
 class FilterHotelScreen extends StatefulWidget {
   const FilterHotelScreen({super.key});
 
   @override
-  State<StatefulWidget> createState() => _FilterHotelScreenState();
+  State<FilterHotelScreen> createState() => _FilterHotelScreenState();
 }
 
 class _FilterHotelScreenState extends State<FilterHotelScreen> {
-  late String _location;
-
-  late int _locationId;
-
-  late List<RoomTypeSummary> roomTypes;
-
   final RoomTypeService _roomTypeService = RoomTypeService();
   final ScrollController _scrollController = ScrollController();
+
+  String _location = 'Chọn điểm đến';
+  int _locationId = 0;
+  List<RoomTypeSummary> _roomTypes = [];
 
   bool _isLoading = false;
   bool _isLoadingMore = false;
@@ -36,48 +30,17 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
   int _currentPage = 0;
   static const int _pageSize = 10;
 
-  // Logic chọn ngày: Mặc định từ hôm nay đến ngày mai
   DateTimeRange _selectedDateRange = DateTimeRange(
     start: DateTime.now(),
     end: DateTime.now().add(const Duration(days: 1)),
   );
 
-  // Logic chọn phòng và khách
   int _rooms = 1;
   int _guests = 2;
 
   @override
   void initState() {
     super.initState();
-    _location = "Chọn điểm đến";
-
-    _locationId = 0;
-
-    // roomTypes = [
-    //   RoomTypeSummary(
-    //     roomTypeId: 1,
-    //     name: "Phòng Deluxe",
-    //     star: 5,
-    //     price: 150000.0,
-    //     image: "deluxe_room.jpg",
-    //   ),
-    //   RoomTypeSummary(
-    //     roomTypeId: 2,
-    //     name: "Phòng Superior",
-    //     star: 4,
-    //     price: 120000.0,
-    //     image: "superior_room.jpg",
-    //   ),
-    //   RoomTypeSummary(
-    //     roomTypeId: 3,
-    //     name: "Phòng Standard",
-    //     star: 3,
-    //     price: 100000.0,
-    //     image: "standard_room.jpg",
-    //   ),
-    // ];
-
-    roomTypes = [];
     _scrollController.addListener(_onScroll);
   }
 
@@ -89,16 +52,10 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
   }
 
   Future<void> _fetchRoomTypes({bool loadMore = false}) async {
-    if (!loadMore && _isLoading) {
-      return;
-    }
-
-    if (loadMore && (_isLoadingMore || !_hasMore)) {
-      return;
-    }
+    if (!loadMore && _isLoading) return;
+    if (loadMore && (_isLoadingMore || !_hasMore)) return;
 
     final int targetPage = loadMore ? _currentPage + 1 : 1;
-
     final String checkInDate = DateFormat(
       'yyyy-MM-dd',
     ).format(_selectedDateRange.start);
@@ -109,56 +66,26 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
     final int? capacity = (_guests <= 0) ? null : _guests;
     final int? bedrooms = (_rooms <= 0) ? null : _rooms;
 
-    if (loadMore) {
-      setState(() {
+    setState(() {
+      if (loadMore) {
         _isLoadingMore = true;
-      });
-    } else {
-      setState(() {
+      } else {
         _isLoading = true;
         _errorMessage = null;
         _hasMore = true;
-      });
-    }
+      }
+    });
 
     List<RoomTypeSummary> fetchedRoomTypes = [];
     String? error;
 
     try {
-      // final response = await _roomTypeService.getAllRoomTypes(
-      //   checkInDate: checkInDate,
-      //   checkOutDate: checkOutDate,
-      //   capacity: capacity,
-      //   bedrooms: bedrooms,
-      // );
-
-      // final ApiResponse<List<RoomTypeSummary>> apiResponse =
-      //     ApiResponse.fromJson(
-      //       response.statusCode,
-      //       response.data,
-      //       (data) => (data as List)
-      //           .map(
-      //             (item) =>
-      //                 RoomTypeSummary.fromJson(item as Map<String, dynamic>),
-      //           )
-      //           .toList(),
-      //     );
-
-      List<String> address = _location.split(', ');
-
-      String city = address.isNotEmpty ? address.last : '';
-      String? district = address.length > 1
-          ? address[address.length - 2]
-          : null;
-
       final ApiResponse<List<RoomTypeSummary>> apiResponse =
           await RoomTypeRepository(_roomTypeService).getAllRoomTypes(
             checkInDate: checkInDate,
             checkOutDate: checkOutDate,
             capacity: capacity,
             bedrooms: bedrooms,
-            // city: city,
-            // district: district,
             locationId: _locationId,
             page: targetPage,
             pageSize: _pageSize,
@@ -179,7 +106,7 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
       if (loadMore) {
         _isLoadingMore = false;
         if (error == null) {
-          roomTypes.addAll(fetchedRoomTypes);
+          _roomTypes.addAll(fetchedRoomTypes);
           _currentPage = targetPage;
           _hasMore = fetchedRoomTypes.length >= _pageSize;
         } else {
@@ -188,11 +115,11 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
       } else {
         _isLoading = false;
         if (error == null) {
-          roomTypes = fetchedRoomTypes;
+          _roomTypes = fetchedRoomTypes;
           _currentPage = targetPage;
           _hasMore = fetchedRoomTypes.length >= _pageSize;
         } else {
-          roomTypes = [];
+          _roomTypes = [];
         }
         _errorMessage = error;
       }
@@ -206,15 +133,8 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
   }
 
   void _onScroll() {
-    if (!_scrollController.hasClients) {
-      return;
-    }
-
-    if (roomTypes.isEmpty) {
-      return;
-    }
-
-    final double threshold = 200;
+    if (!_scrollController.hasClients || _roomTypes.isEmpty) return;
+    const double threshold = 200;
     if (_scrollController.position.pixels >=
             _scrollController.position.maxScrollExtent - threshold &&
         !_isLoading &&
@@ -224,12 +144,10 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
     }
   }
 
-  // Hàm format ngày hiển thị
   String _formatDate(DateTime date) {
-    return "${date.day}/${date.month}/${date.year}";
+    return DateFormat('dd/MM/yyyy').format(date);
   }
 
-  // Hàm xử lý chọn khoảng ngày
   Future<void> _selectDateRange(BuildContext context) async {
     final DateTimeRange? picked = await showDateRangePicker(
       context: context,
@@ -242,7 +160,7 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
             colorScheme: const ColorScheme.light(
               primary: AppColors.primary,
               onPrimary: Colors.white,
-              onSurface: Colors.black,
+              onSurface: AppColors.textPrimary,
             ),
           ),
           child: child!,
@@ -251,70 +169,65 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
     );
 
     if (picked != null) {
-      setState(() {
-        _selectedDateRange = picked;
-      });
+      setState(() => _selectedDateRange = picked);
     }
   }
 
-  // Hàm hiển thị bộ chọn số phòng & khách
   void _showGuestPicker(BuildContext context) {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            return Container(
-              padding: const EdgeInsets.all(25),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: Colors.grey[300],
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    "Số lượng cụ thể",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 20),
-                  _buildCounterRow("Số phòng", _rooms, (val) {
-                    setModalState(() => _rooms = val);
-                    setState(() {});
-                  }),
-                  const Divider(),
-                  _buildCounterRow("Số khách", _guests, (val) {
-                    setModalState(() => _guests = val);
-                    setState(() {});
-                  }),
-                  const SizedBox(height: 30),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      minimumSize: const Size(double.infinity, 55),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
+            return SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text(
-                      "Xác nhận",
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Số phòng & số khách',
                       style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
+                    const SizedBox(height: 16),
+                    _buildCounterRow('Số phòng ngủ', _rooms, (val) {
+                      setModalState(() => _rooms = val);
+                      setState(() {});
+                    }),
+                    const Divider(color: AppColors.border),
+                    _buildCounterRow('Số khách', _guests, (val) {
+                      setModalState(() => _guests = val);
+                      setState(() {});
+                    }),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Xác nhận'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             );
           },
@@ -323,7 +236,11 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
     );
   }
 
-  Widget _buildCounterRow(String title, int value, Function(int) onChange) {
+  Widget _buildCounterRow(
+    String title,
+    int value,
+    ValueChanged<int> onChange,
+  ) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -331,24 +248,29 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
         children: [
           Text(
             title,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+            style: const TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
           ),
           Row(
             children: [
               IconButton(
-                onPressed: value > 0 ? () => onChange(value - 1) : null,
+                onPressed: value > 1 ? () => onChange(value - 1) : null,
                 icon: Icon(
-                  Icons.remove_circle_outline,
-                  color: value > 0 ? Colors.redAccent : Colors.grey,
+                  Icons.remove_circle_outline_rounded,
+                  color: value > 1 ? AppColors.primary : AppColors.textMuted,
                 ),
               ),
-              Container(
-                constraints: const BoxConstraints(minWidth: 30),
+              SizedBox(
+                width: 32,
                 child: Text(
-                  "$value",
+                  '$value',
                   style: const TextStyle(
                     fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -356,7 +278,7 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
               IconButton(
                 onPressed: () => onChange(value + 1),
                 icon: const Icon(
-                  Icons.add_circle_outline,
+                  Icons.add_circle_outline_rounded,
                   color: AppColors.primary,
                 ),
               ),
@@ -370,61 +292,105 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('Tìm phòng trống'),
+        leading: IconButton(
+          onPressed: () => context.pop(),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+        ),
+        actions: [
+          IconButton(
+            onPressed: () => context.push('/map'),
+            tooltip: 'Xem bản đồ',
+            icon: const Icon(Icons.map_outlined, color: AppColors.primary),
+          ),
+        ],
+      ),
       body: SafeArea(
+        top: false,
         child: SingleChildScrollView(
           controller: _scrollController,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              headerBooking(),
-              const SizedBox(height: 25),
-              findForm(),
-              const SizedBox(height: 30),
-              const Text(
-                "Danh sách phòng",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              _buildFilterForm(),
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Danh sách phòng trống',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  if (_roomTypes.isNotEmpty)
+                    Text(
+                      '${_roomTypes.length} phòng',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                ],
               ),
-              const SizedBox(height: 15),
+              const SizedBox(height: 14),
               if (_isLoading)
-                Container(
+                const SizedBox(
                   height: 200,
-                  alignment: Alignment.center,
-                  child: const CircularProgressIndicator(),
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  ),
                 )
               else if (_errorMessage != null)
                 Container(
-                  height: 200,
-                  alignment: Alignment.center,
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: AppColors.dangerSoft,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.dangerBorder),
+                  ),
                   child: Text(
                     _errorMessage!,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.redAccent),
+                    style: const TextStyle(color: AppColors.danger),
                   ),
                 )
-              else if (roomTypes.isEmpty)
+              else if (_roomTypes.isEmpty)
                 Container(
-                  height: 200,
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.room_preferences,
-                          size: 50,
-                          color: Colors.grey[300],
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 36,
+                    horizontal: 20,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: const Column(
+                    children: [
+                      Icon(
+                        Icons.bed_outlined,
+                        size: 48,
+                        color: AppColors.textMuted,
+                      ),
+                      SizedBox(height: 10),
+                      Text(
+                        'Chọn ngày và bấm "Tìm phòng ngay" để xem phòng trống',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppColors.textSecondary,
                         ),
-                        const SizedBox(height: 10),
-                        Text(
-                          "Không có phòng nào",
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Colors.grey[400],
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 )
               else
@@ -433,20 +399,22 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
                     ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: roomTypes.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: 15),
+                      itemCount: _roomTypes.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
                       itemBuilder: (context, index) =>
-                          createPopularCard(roomTypes[index]),
+                          _buildRoomResultCard(_roomTypes[index]),
                     ),
                     if (_isLoadingMore)
                       const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 20),
-                        child: Center(child: CircularProgressIndicator()),
+                        padding: EdgeInsets.symmetric(vertical: 18),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.primary,
+                          ),
+                        ),
                       ),
                   ],
                 ),
-              const SizedBox(height: 20),
             ],
           ),
         ),
@@ -454,76 +422,57 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
     );
   }
 
-  Widget findForm() {
+  Widget _buildFilterForm() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _buildFormRow(
-                  icon: Icons.location_on,
-                  iconColor: Colors.redAccent,
-                  label: "Điểm đến, khách sạn",
-                  value: _location,
-                  onTap: () async {
-                    // final String? locationSelect = await context.push(
-                    //   "/locations",
-                    // );
-
-                    final Map<String, dynamic>? result = await context.push(
-                      "/locations",
-                    );
-
-                    if (result != null) {
-                      _locationId = result['locationId'];
-                      setState(() => _location = result['label']);
-                    }
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              IconButton(
-                onPressed: () {
-                  context.push("/map");
-                },
-                icon: Icon(Icons.map, color: Colors.grey[400], size: 28),
-              ),
-            ],
+          _buildFormRow(
+            icon: Icons.location_on_rounded,
+            label: 'Điểm đến',
+            value: _location,
+            onTap: () async {
+              final Map<String, dynamic>? result = await context.push(
+                '/locations',
+              );
+              if (result != null && mounted) {
+                setState(() {
+                  _locationId = result['locationId'] as int? ?? 0;
+                  _location = (result['label'] as String?) ?? 'Chọn điểm đến';
+                });
+              }
+            },
           ),
-          const Divider(height: 30),
-
-          // Mục: Ngày Nhận & Ngày Trả
+          const Divider(height: 24, color: AppColors.border),
           Row(
             children: [
               Expanded(
                 child: _buildFormRow(
-                  icon: Icons.calendar_today,
-                  iconColor: Colors.green,
-                  label: "Ngày nhận phòng",
+                  icon: Icons.calendar_today_rounded,
+                  label: 'Ngày nhận phòng',
                   value: _formatDate(_selectedDateRange.start),
                   onTap: () => _selectDateRange(context),
                 ),
               ),
-              Container(height: 40, width: 1, color: Colors.grey[200]),
+              Container(height: 38, width: 1, color: AppColors.border),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.only(left: 15),
+                  padding: const EdgeInsets.only(left: 14),
                   child: _buildFormRow(
-                    label: "Ngày trả phòng",
+                    label: 'Ngày trả phòng',
                     value: _formatDate(_selectedDateRange.end),
                     onTap: () => _selectDateRange(context),
                   ),
@@ -531,35 +480,21 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
               ),
             ],
           ),
-          const Divider(height: 30),
-
-          // Mục: Khách hàng & Phòng
+          const Divider(height: 24, color: AppColors.border),
           _buildFormRow(
-            icon: Icons.people,
-            iconColor: Colors.blue,
-            label: "Số phòng và khách",
-            value: "$_rooms phòng, $_guests khách",
+            icon: Icons.people_outline_rounded,
+            label: 'Số phòng & khách',
+            value: '$_rooms phòng, $_guests khách',
             onTap: () => _showGuestPicker(context),
           ),
-
-          const SizedBox(height: 30),
-
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
-              ),
-              foregroundColor: Colors.white,
-              minimumSize: const Size(double.infinity, 55),
-              elevation: 0,
-            ),
-            onPressed: () {
-              _fetchRoomTypes();
-            },
-            child: const Text(
-              "Tìm Phòng Ngay",
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: ElevatedButton.icon(
+              onPressed: () => _fetchRoomTypes(),
+              icon: const Icon(Icons.search_rounded, size: 20),
+              label: const Text('Tìm phòng ngay'),
             ),
           ),
         ],
@@ -569,7 +504,6 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
 
   Widget _buildFormRow({
     IconData? icon,
-    Color? iconColor,
     required String label,
     required String value,
     required VoidCallback onTap,
@@ -577,192 +511,43 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, color: iconColor, size: 24),
-            const SizedBox(width: 15),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(color: Colors.grey[500], fontSize: 13),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: Color(0xFF1A1A1A),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget createPopularCard(RoomTypeSummary? roomType) {
-    // Helper để check nhanh
-    bool hasDiscount = roomType?.hasDiscount ?? false;
-
-    return GestureDetector(
-      onTap: () => context.push('/room-type/${roomType?.roomTypeId ?? 0}'),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.03),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           children: [
-            Stack(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: Image.network(
-                    MediaUrlResolver.resolve(roomType?.image),
-                    width: 90,
-                    height: 90,
-                    fit: BoxFit.cover,
-                    // Fallback nếu ảnh lỗi hoặc null thì hiện ảnh asset cũ
-                    errorBuilder: (context, error, stackTrace) => const Image(
-                      image: AssetImage("assets/images/logo.png"),
-                      width: 90,
-                      height: 90,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
+            if (icon != null) ...[
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                // Badge giảm giá
-                if (hasDiscount)
-                  Positioned(
-                    top: 6,
-                    left: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.redAccent,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        roomType?.getDiscountLabel() ?? "", // Vd: -20%
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(width: 15),
-
-            // --- 2. THÔNG TIN CHI TIẾT ---
+                child: Icon(icon, color: AppColors.primary, size: 20),
+              ),
+              const SizedBox(width: 12),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Tên và Sao
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          roomType?.name ?? "Tên phòng",
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      Row(
-                        children: [
-                          const Icon(Icons.star, color: Colors.amber, size: 16),
-                          const SizedBox(width: 4),
-                          Text(
-                            roomType?.star.toString() ?? "0",
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-
-                  // Địa chỉ (Có thể lấy từ model nếu có field address)
                   Text(
-                    // "Alice Springs, Australia",
-                    roomType?.address ?? "Vị trí không xác định",
-                    style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                    label,
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 12,
+                    ),
                   ),
-                  const SizedBox(
-                    height: 8,
-                  ), // Giảm khoảng cách chút cho cân đối
-                  // --- GIÁ TIỀN (LOGIC MỚI) ---
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Nếu có giảm giá -> Hiện giá gốc gạch ngang
-                      if (hasDiscount)
-                        Text(
-                          "${roomType?.getOriginalPriceToString()} VNĐ",
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey,
-                            decoration: TextDecoration.lineThrough,
-                          ),
-                        ),
-
-                      // Giá cuối cùng (Màu nổi)
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text:
-                                  '${roomType?.getFinalPriceToString() ?? "0"} VNĐ',
-                              style: TextStyle(
-                                color: hasDiscount
-                                    ? Colors.redAccent
-                                    : AppColors.primary,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 17,
-                              ),
-                            ),
-                            TextSpan(
-                              text: ' / đêm',
-                              style: TextStyle(
-                                color: Colors.grey[400],
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  const SizedBox(height: 3),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14.5,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ],
               ),
@@ -773,27 +558,187 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
     );
   }
 
-  Widget headerBooking() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
-          child: IconButton(
-            onPressed: () => context.pop(),
-            icon: const Icon(Icons.arrow_back_ios_new, size: 18),
-          ),
+  Widget _buildRoomResultCard(RoomTypeSummary roomType) {
+    final bool hasDiscount = roomType.hasDiscount;
+    final int stars = roomType.star ?? 0;
+
+    return GestureDetector(
+      onTap: () => context.push('/room-type/${roomType.roomTypeId ?? 0}'),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
         ),
-        const Text(
-          "Tìm Phòng",
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        child: Row(
+          children: [
+            Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    MediaUrlResolver.resolve(roomType.image),
+                    width: 98,
+                    height: 98,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 98,
+                      height: 98,
+                      color: AppColors.surfaceMuted,
+                      child: const Icon(
+                        Icons.bed_outlined,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                ),
+                if (hasDiscount)
+                  Positioned(
+                    top: 6,
+                    left: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.danger,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        roomType.getDiscountLabel(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          roomType.name ?? 'Hạng phòng',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (stars > 0) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.starSoft,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.starBorder),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.star_rounded,
+                                color: AppColors.star,
+                                size: 13,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                '$stars',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 11.5,
+                                  color: AppColors.starText,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 14,
+                        color: AppColors.textMuted,
+                      ),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: Text(
+                          roomType.address ?? 'Chưa cập nhật địa chỉ',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (hasDiscount)
+                    Text(
+                      '${roomType.getOriginalPriceToString()} đ',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textMuted,
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                  RichText(
+                    text: TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '${roomType.getFinalPriceToString()} đ',
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const TextSpan(
+                          text: ' / đêm',
+                          style: TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 48),
-      ],
+      ),
     );
   }
 }
