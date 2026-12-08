@@ -32,6 +32,19 @@ class LocationRepository {
     }
   }
 
+  Future<ApiResponse<List<LocationResponse>>> getAllLocations() async {
+    final Response response = await locationService.getAllLocations();
+    return ApiResponse.fromJson(
+      response.statusCode,
+      response.data,
+      (data) => (data as List)
+          .map(
+            (item) => LocationResponse.fromJson(item as Map<String, dynamic>),
+          )
+          .toList(),
+    );
+  }
+
   Future<ApiResponse<List<String>>> getProvinces() async {
     final Response response = await locationService.getProvinces();
     return ApiResponse.fromJson(

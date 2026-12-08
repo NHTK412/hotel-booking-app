@@ -16,13 +16,17 @@ class LocationService {
         'size': size,
       };
       final response = await dio.get(
-        '/locations/search',
+        'locations/search',
         queryParameters: queryParameters,
       );
       return response;
     } catch (e) {
       rethrow;
     }
+  }
+
+  Future<Response> getAllLocations() async {
+    return dio.get('locations/all');
   }
 
   Future<Response> getProvinces() async {

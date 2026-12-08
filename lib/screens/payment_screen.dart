@@ -486,7 +486,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
         bookingService: BookingService(),
       ).createBooking(bookingRequest);
 
-      if (result.code == 200 && result.data != null) {
+      final bool isBookingCreated =
+          (result.code == 200 || result.code == 201) && result.data != null;
+      if (isBookingCreated) {
         final int bookingId = result.data!.bookingId;
 
         final CreatePaymentOrderRequest paymentRequest =
@@ -501,7 +503,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
               paymentService: PaymentService(),
             ).createPaymentOrder(paymentRequest);
 
-        if (paymentResult.code == 200 && paymentResult.data != null) {
+        final bool isPaymentCreated =
+            (paymentResult.code == 200 || paymentResult.code == 201) &&
+            paymentResult.data != null;
+        if (isPaymentCreated) {
           if (_selectedProvider == 'WALLET') {
             if (mounted) {
               Navigator.of(context).pushReplacement(

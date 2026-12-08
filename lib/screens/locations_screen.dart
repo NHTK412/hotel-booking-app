@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
@@ -20,17 +22,99 @@ class LocationsScreen extends StatefulWidget {
 
 class _LocationsScreenState extends State<LocationsScreen> {
   final TextEditingController _searchController = TextEditingController();
-  List<LocationResponse> _locations = [];
-  bool _isLoading = false;
+  final LocationRepository _locationRepository = LocationRepository(
+    LocationService(),
+  );
+
+  List<LocationResponse> _allLocations = [];
+  List<LocationResponse> _filteredLocations = [];
+  Timer? _debounce;
+  bool _isLoading = true;
   String _errorMessage = '';
 
   @override
+  void initState() {
+    super.initState();
+    _loadInitialLocations();
+  }
+
+  @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _fetchLocations(String keyword) async {
+  Future<void> _loadInitialLocations() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = '';
+    });
+
+    try {
+      final response = await _locationRepository.getAllLocations();
+      final data = response.data ?? [];
+      if (!mounted) return;
+      setState(() {
+        _allLocations = data;
+        _filteredLocations = data;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  String _normalizeVietnamese(String input) {
+    const withDiacritics =
+        'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ';
+    const withoutDiacritics =
+        'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
+    String result = input.toLowerCase().trim();
+    for (int i = 0; i < withDiacritics.length; i++) {
+      result = result.replaceAll(withDiacritics[i], withoutDiacritics[i]);
+    }
+    return result;
+  }
+
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    final trimmed = value.trim();
+
+    if (_allLocations.isNotEmpty) {
+      if (trimmed.isEmpty) {
+        setState(() {
+          _filteredLocations = _allLocations;
+          _errorMessage = '';
+        });
+        return;
+      }
+
+      final normalizedQuery = _normalizeVietnamese(trimmed);
+      final matched = _allLocations.where((item) {
+        final combined = '${item.districtName ?? ''} ${item.provinceName ?? ''}';
+        return _normalizeVietnamese(combined).contains(normalizedQuery);
+      }).toList();
+
+      setState(() {
+        _filteredLocations = matched;
+        _errorMessage = '';
+      });
+      return;
+    }
+
+    // Fallback gọi API tìm kiếm nếu chưa tải được danh sách tổng
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (trimmed.isNotEmpty) {
+        _fetchLocationsFromApi(trimmed);
+      }
+    });
+  }
+
+  Future<void> _fetchLocationsFromApi(String keyword) async {
     final trimmed = keyword.trim();
     if (trimmed.isEmpty) return;
 
@@ -41,18 +125,20 @@ class _LocationsScreenState extends State<LocationsScreen> {
 
     try {
       final ApiResponse<List<LocationResponse>> response =
-          await LocationRepository(
-            LocationService(),
-          ).getLocations(keyword: trimmed);
+          await _locationRepository.getLocations(keyword: trimmed, size: 30);
 
-      if (response.data != null) {
-        _locations = response.data!;
-      } else {
-        _locations = [];
-        _errorMessage = 'Không tìm thấy địa điểm phù hợp.';
-      }
+      if (!mounted) return;
+      setState(() {
+        _filteredLocations = response.data ?? [];
+        _errorMessage = _filteredLocations.isEmpty
+            ? 'Không tìm thấy địa điểm phù hợp.'
+            : '';
+      });
     } catch (_) {
-      _errorMessage = 'Không thể tải danh sách địa điểm. Vui lòng thử lại.';
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Không thể tải danh sách địa điểm. Vui lòng thử lại.';
+      });
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -137,6 +223,8 @@ class _LocationsScreenState extends State<LocationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bool hasQuery = _searchController.text.trim().isNotEmpty;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -156,8 +244,14 @@ class _LocationsScreenState extends State<LocationsScreen> {
               TextField(
                 controller: _searchController,
                 textInputAction: TextInputAction.search,
-                onChanged: (_) => setState(() {}),
-                onSubmitted: _fetchLocations,
+                onChanged: _onSearchChanged,
+                onSubmitted: (value) {
+                  if (_allLocations.isNotEmpty) {
+                    _onSearchChanged(value);
+                  } else {
+                    _fetchLocationsFromApi(value);
+                  }
+                },
                 decoration: InputDecoration(
                   hintText: 'Nhập quận/huyện, tỉnh/thành phố...',
                   fillColor: AppColors.surface,
@@ -165,11 +259,11 @@ class _LocationsScreenState extends State<LocationsScreen> {
                     Icons.search_rounded,
                     color: AppColors.primary,
                   ),
-                  suffixIcon: _searchController.text.isNotEmpty
+                  suffixIcon: hasQuery
                       ? IconButton(
                           onPressed: () {
                             _searchController.clear();
-                            setState(() => _locations = []);
+                            _onSearchChanged('');
                           },
                           icon: const Icon(
                             Icons.close_rounded,
@@ -194,14 +288,27 @@ class _LocationsScreenState extends State<LocationsScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
-              const Text(
-                'Kết quả tìm kiếm',
-                style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    hasQuery ? 'Kết quả tìm kiếm' : 'Danh sách địa điểm',
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  if (_filteredLocations.isNotEmpty)
+                    Text(
+                      '${_filteredLocations.length} địa điểm',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 10),
               if (_errorMessage.isNotEmpty)
@@ -222,21 +329,23 @@ class _LocationsScreenState extends State<LocationsScreen> {
                           color: AppColors.primary,
                         ),
                       )
-                    : _locations.isEmpty
+                    : _filteredLocations.isEmpty
                     ? Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(
+                          children: [
+                            const Icon(
                               Icons.location_city_rounded,
                               size: 48,
                               color: AppColors.textMuted,
                             ),
-                            SizedBox(height: 10),
+                            const SizedBox(height: 10),
                             Text(
-                              'Nhập tên quận/huyện hoặc tỉnh để tìm kiếm',
+                              hasQuery
+                                  ? 'Không tìm thấy địa điểm khớp với "${_searchController.text.trim()}"'
+                                  : 'Nhập tên quận/huyện hoặc tỉnh để tìm kiếm',
                               textAlign: TextAlign.center,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 14,
                                 color: AppColors.textSecondary,
                               ),
@@ -251,14 +360,14 @@ class _LocationsScreenState extends State<LocationsScreen> {
                           border: Border.all(color: AppColors.border),
                         ),
                         child: ListView.separated(
-                          itemCount: _locations.length,
+                          itemCount: _filteredLocations.length,
                           separatorBuilder: (_, __) => const Divider(
                             height: 1,
                             color: AppColors.border,
                             indent: 56,
                           ),
                           itemBuilder: (context, index) {
-                            final item = _locations[index];
+                            final item = _filteredLocations[index];
                             return ListTile(
                               onTap: () => context.pop({
                                 'label':
