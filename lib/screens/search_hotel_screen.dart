@@ -1,52 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hotel_booking_app/config/app_config.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:hotel_booking_app/data/model/accommodation/accommodation_summary.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/repositories/accommodation_repository.dart';
 import 'package:hotel_booking_app/data/service/accommodation_service.dart';
-import 'package:hotel_booking_app/screens/hotel_list_screen.dart';
 
 class SearchHotelScreen extends StatefulWidget {
   const SearchHotelScreen({super.key});
 
   @override
-  _SearchHotelScreenState createState() => _SearchHotelScreenState();
+  State<SearchHotelScreen> createState() => _SearchHotelScreenState();
 }
 
 class _SearchHotelScreenState extends State<SearchHotelScreen> {
-  late List<AccommodationSummary> searchResults;
-
-  // Biến trạng thái tải dữ liệu ( true - đang tải, false - đã tải xong )
-  late bool isLoading;
-
-  late bool isError;
+  static const List<String> _popularSuggestions = [
+    'Đà Nẵng',
+    'Hồ Chí Minh',
+    'Hà Nội',
+    'Đà Lạt',
+    'Phú Quốc',
+    'Nha Trang',
+  ];
 
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final AccommodationRepository _accommodationRepository =
       AccommodationRepository(AccommodationService());
 
-  bool isLoadingMore = false; 
-  bool hasMore = true;
-  int currentPage = -1;
-  static const int pageSize = 10;
-  String currentKeyword = '';
+  List<AccommodationSummary> _searchResults = [];
+  bool _isLoading = false;
+  bool _isError = false;
+  bool _isLoadingMore = false;
+  bool _hasMore = true;
+  int _currentPage = -1;
+  static const int _pageSize = 10;
+  String _currentKeyword = '';
 
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
-
-    searchResults = [];
-    isLoading = false;
-    isError = false;
-    currentKeyword = '';
-    currentPage = -1;
-    hasMore = true;
-    isLoadingMore = false;
-
     _scrollController.addListener(_onScroll);
   }
 
@@ -58,60 +52,67 @@ class _SearchHotelScreenState extends State<SearchHotelScreen> {
     super.dispose();
   }
 
+  String _translateType(String? rawType) {
+    switch (rawType?.toUpperCase()) {
+      case 'HOTEL':
+        return 'Khách sạn';
+      case 'HOMESTAY':
+        return 'Homestay';
+      case 'APARTMENT':
+        return 'Căn hộ';
+      case 'HOSTEL':
+        return 'Nhà nghỉ';
+      case 'RESORT':
+        return 'Khu nghỉ dưỡng';
+      default:
+        return 'Chỗ nghỉ';
+    }
+  }
+
   void _startSearch(String keyword) {
-    final String trimmedKeyword = keyword.trim();
-    if (trimmedKeyword.isEmpty) {
+    final String trimmed = keyword.trim();
+    if (trimmed.isEmpty) {
       setState(() {
-        currentKeyword = '';
-        searchResults = [];
-        isError = false;
-        hasMore = true;
-        currentPage = -1;
+        _currentKeyword = '';
+        _searchResults = [];
+        _isError = false;
+        _hasMore = true;
+        _currentPage = -1;
       });
       return;
     }
 
-    if (_scrollController.hasClients) { // Kiểm tra nếu controller đã được gắn với ListView
-      _scrollController.jumpTo(0); // Cuộn về đầu danh sách khi bắt đầu tìm kiếm mới
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
     }
 
     setState(() {
-      currentKeyword = trimmedKeyword;
-      searchResults = [];
-      isError = false;
-      hasMore = true;
-      currentPage = -1;
+      _currentKeyword = trimmed;
+      _searchResults = [];
+      _isError = false;
+      _hasMore = true;
+      _currentPage = -1;
     });
 
     _fetchSearchResults();
   }
 
   Future<void> _fetchSearchResults({bool loadMore = false}) async {
-    if (currentKeyword.isEmpty) {
-      return;
-    }
+    if (_currentKeyword.isEmpty) return;
+    if (!loadMore && _isLoading) return;
+    if (loadMore && (_isLoadingMore || !_hasMore)) return;
 
-    if (!loadMore && isLoading) {
-      return;
-    }
+    final int targetPage = loadMore ? _currentPage + 1 : 0;
 
-    if (loadMore && (isLoadingMore || !hasMore)) {
-      return;
-    }
-
-    final int targetPage = loadMore ? currentPage + 1 : 0;
-
-    if (loadMore) {
-      setState(() {
-        isLoadingMore = true;
-      });
-    } else {
-      setState(() {
-        isLoading = true;
-        isError = false;
-        hasMore = true;
-      });
-    }
+    setState(() {
+      if (loadMore) {
+        _isLoadingMore = true;
+      } else {
+        _isLoading = true;
+        _isError = false;
+        _hasMore = true;
+      }
+    });
 
     List<AccommodationSummary> fetchedResults = [];
     String? error;
@@ -119,9 +120,9 @@ class _SearchHotelScreenState extends State<SearchHotelScreen> {
     try {
       final ApiResponse<List<AccommodationSummary>> response =
           await _accommodationRepository.getAllAccommodationsBySearch(
-            currentKeyword,
+            _currentKeyword,
             targetPage,
-            pageSize,
+            _pageSize,
           );
 
       if (response.success == true) {
@@ -133,30 +134,28 @@ class _SearchHotelScreenState extends State<SearchHotelScreen> {
       error = e.toString();
     }
 
-    if (!mounted) {
-      return;
-    }
+    if (!mounted) return;
 
     setState(() {
       if (loadMore) {
-        isLoadingMore = false;
+        _isLoadingMore = false;
         if (error == null) {
-          searchResults.addAll(fetchedResults);
-          currentPage = targetPage;
-          hasMore = fetchedResults.length >= pageSize;
+          _searchResults.addAll(fetchedResults);
+          _currentPage = targetPage;
+          _hasMore = fetchedResults.length >= _pageSize;
         } else {
-          hasMore = false;
+          _hasMore = false;
         }
       } else {
-        isLoading = false;
+        _isLoading = false;
         if (error == null) {
-          searchResults = fetchedResults;
-          currentPage = targetPage;
-          hasMore = fetchedResults.length >= pageSize;
-          isError = false;
+          _searchResults = fetchedResults;
+          _currentPage = targetPage;
+          _hasMore = fetchedResults.length >= _pageSize;
+          _isError = false;
         } else {
-          searchResults = [];
-          isError = true;
+          _searchResults = [];
+          _isError = true;
         }
       }
     });
@@ -169,16 +168,13 @@ class _SearchHotelScreenState extends State<SearchHotelScreen> {
   }
 
   void _onScroll() {
-    if (!_scrollController.hasClients || searchResults.isEmpty) {
-      return;
-    }
-
+    if (!_scrollController.hasClients || _searchResults.isEmpty) return;
     const double threshold = 200;
     if (_scrollController.position.pixels >=
             _scrollController.position.maxScrollExtent - threshold &&
-        !isLoading &&
-        !isLoadingMore &&
-        hasMore) {
+        !_isLoading &&
+        !_isLoadingMore &&
+        _hasMore) {
       _fetchSearchResults(loadMore: true);
     }
   }
@@ -186,136 +182,271 @@ class _SearchHotelScreenState extends State<SearchHotelScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA), // Nền xám nhạt hiện đại
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Column(
           children: [
-            // Thanh tìm kiếm cố định phía trên
             Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: buildSearchBar(),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+              child: _buildSearchBar(),
             ),
-
-            // Danh sách kết quả cuộn được
-            Expanded(
-              child: (isLoading)
-                  ? Center(
-                      child: CircularProgressIndicator(
-                        color: Colors.blueAccent,
-                      ),
-                    )
-                  : (isError)
-                  ? Center(
-                      child: Text(
-                        "Đã có lỗi xảy ra. Vui lòng thử lại.",
-                        style: TextStyle(color: Colors.redAccent, fontSize: 16),
-                      ),
-                    )
-                  : (searchResults.isEmpty)
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          // Icon(Icons.room_preferences, size: 50, color: Colors.grey[300]),
-                          Icon(
-                            // Icons.favorite_border,
-                            Icons.search_off,
-                            size: 50,
-                            color: Colors.grey[300],
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            // "Không có phòng nào",
-                            // "Chưa có khách sạn yêu thích",
-                            "Chưa có kết quả tìm kiếm",
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: Colors.grey[400],
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      controller: _scrollController,
-                      itemCount: searchResults.length + (isLoadingMore ? 1 : 0),
-                      itemBuilder: (context, index) {
-                        if (index >= searchResults.length) {
-                          return const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 16.0),
-                            child: Center(child: CircularProgressIndicator()),
-                          );
-                        }
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 20.0),
-                          child: buildResultCard(
-                            accommodation: searchResults[index],
-                          ),
-                        );
-                      },
-                    ),
-            ),
+            Expanded(child: _buildBody()),
           ],
         ),
       ),
     );
   }
 
-  Widget buildResultCard({required AccommodationSummary accommodation}) {
-    return GestureDetector(
-      onTap: () {
-        context.push("/accommodation/${accommodation.accommodationId}");
+  Widget _buildBody() {
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      );
+    }
+
+    if (_isError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.wifi_off_rounded,
+                size: 48,
+                color: AppColors.textMuted,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Đã có lỗi xảy ra. Vui lòng thử lại.',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 15),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: () => _fetchSearchResults(),
+                child: const Text('Thử lại'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_currentKeyword.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Gợi ý tìm kiếm phổ biến',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: _popularSuggestions.map((item) {
+                return ActionChip(
+                  avatar: const Icon(
+                    Icons.trending_up_rounded,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
+                  label: Text(item),
+                  backgroundColor: AppColors.surface,
+                  side: const BorderSide(color: AppColors.border),
+                  onPressed: () {
+                    _searchController.text = item;
+                    _startSearch(item);
+                  },
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_searchResults.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.search_off_rounded,
+                size: 54,
+                color: AppColors.textMuted,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Không tìm thấy chỗ nghỉ phù hợp với "$_currentKeyword"',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+      controller: _scrollController,
+      itemCount: _searchResults.length + (_isLoadingMore ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index >= _searchResults.length) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: _buildResultCard(accommodation: _searchResults[index]),
+        );
       },
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _searchController,
+            textInputAction: TextInputAction.search,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: _startSearch,
+            decoration: InputDecoration(
+              hintText: 'Tìm tên khách sạn, khu vực...',
+              fillColor: AppColors.surface,
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: AppColors.primary,
+              ),
+              suffixIcon: _searchController.text.isNotEmpty
+                  ? IconButton(
+                      onPressed: () {
+                        _searchController.clear();
+                        _startSearch('');
+                      },
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        size: 20,
+                        color: AppColors.textMuted,
+                      ),
+                    )
+                  : null,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        TextButton(
+          onPressed: () => context.pop(),
+          child: const Text(
+            'Hủy',
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildResultCard({required AccommodationSummary accommodation}) {
+    final double rating = accommodation.averageRating ?? 0.0;
+
+    return GestureDetector(
+      onTap: () =>
+          context.push('/accommodation/${accommodation.accommodationId}'),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20.0),
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.border),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // --- 1. Phần ảnh ---
             Stack(
               children: [
                 ClipRRect(
                   borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(20.0),
+                    top: Radius.circular(17),
                   ),
-                  child: Image(
-                    image: NetworkImage(
-                      MediaUrlResolver.resolve(accommodation.image),
-                    ),
+                  child: Image.network(
+                    MediaUrlResolver.resolve(accommodation.image),
                     fit: BoxFit.cover,
                     width: double.infinity,
-                    height: 180,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      height: 180,
-                      color: Colors.grey[200],
-                      child: const Center(child: Icon(Icons.broken_image)),
+                    height: 176,
+                    errorBuilder: (_, __, ___) => Container(
+                      height: 176,
+                      color: AppColors.surfaceMuted,
+                      child: const Center(
+                        child: Icon(
+                          Icons.hotel_outlined,
+                          size: 44,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-
-                // Badge Loại hình (Góc trái)
                 Positioned(
                   top: 12,
                   left: 12,
-                  child: _buildBadge(
-                    Icons.hotel,
-                    accommodation.type ?? "Loại",
-                    Colors.blueAccent,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface.withValues(alpha: 0.94),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.hotel_rounded,
+                          size: 14,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          _translateType(accommodation.type),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-
-                // Badge Giảm giá (Góc phải - MỚI THÊM)
                 if (accommodation.hasDiscount)
                   Positioned(
                     top: 12,
@@ -326,21 +457,14 @@ class _SearchHotelScreenState extends State<SearchHotelScreen> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.red,
+                        color: AppColors.danger,
                         borderRadius: BorderRadius.circular(8),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black26,
-                            blurRadius: 4,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
                       ),
                       child: Text(
-                        accommodation.getDiscountLabel(), // Ví dụ: -20%
+                        accommodation.getDiscountLabel(),
                         style: const TextStyle(
                           color: Colors.white,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                           fontSize: 12,
                         ),
                       ),
@@ -348,129 +472,115 @@ class _SearchHotelScreenState extends State<SearchHotelScreen> {
                   ),
               ],
             ),
-
-            // --- 2. Phần thông tin chi tiết ---
             Padding(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: Text(
-                          accommodation.accommodationName ?? "Tên khách sạn",
+                          accommodation.accommodationName ?? 'Chưa có tên',
                           maxLines: 1,
-                          overflow: TextOverflow
-                              .ellipsis, // Thêm cái này để tránh lỗi tràn text
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 18.0,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: -0.5,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                       ),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.star,
-                            size: 18.0,
-                            color: Colors.amber,
+                      if (rating > 0) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            "${accommodation.averageRating ?? 0.0}",
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
+                          decoration: BoxDecoration(
+                            color: AppColors.starSoft,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppColors.starBorder),
                           ),
-                        ],
-                      ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 14,
+                                color: AppColors.star,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                rating.toStringAsFixed(1),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                  color: AppColors.starText,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
-                  const SizedBox(height: 8.0),
-
-                  // Địa điểm
+                  const SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(
-                        Icons.location_on,
-                        size: 14.0,
-                        color: Colors.grey[600],
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 14,
+                        color: AppColors.textMuted,
                       ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          accommodation.address ?? "Địa chỉ khách sạn",
+                          accommodation.address ?? 'Chưa cập nhật địa chỉ',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13.0,
-                            color: Colors.grey[600],
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 16.0),
-                  const Divider(height: 1),
-                  const SizedBox(height: 12.0),
-
-                  // --- 3. Giá tiền (CẬP NHẬT LOGIC GIẢM GIÁ) ---
+                  const SizedBox(height: 12),
+                  const Divider(height: 1, color: AppColors.border),
+                  const SizedBox(height: 10),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment
-                        .end, // Căn đáy để giá tiền thẳng hàng
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       const Text(
-                        "Giá mỗi đêm",
-                        style: TextStyle(color: Colors.grey, fontSize: 13),
+                        'Giá mỗi đêm',
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 13,
+                        ),
                       ),
-
-                      // Cột hiển thị giá (Giá gốc + Giá giảm)
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          // Nếu có giảm giá -> Hiện giá gốc gạch ngang
                           if (accommodation.hasDiscount)
                             Text(
-                              "${accommodation.getOriginalPriceToString()} VND",
+                              '${accommodation.getOriginalPriceToString()} đ',
                               style: const TextStyle(
-                                fontSize: 13,
-                                color: Colors.grey,
-                                decoration:
-                                    TextDecoration.lineThrough, // Gạch ngang
+                                fontSize: 12,
+                                color: AppColors.textMuted,
+                                decoration: TextDecoration.lineThrough,
                               ),
                             ),
-
-                          // Giá cuối cùng (Final Price)
-                          Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: accommodation.getFinalPriceToString(),
-                                  style: TextStyle(
-                                    fontSize: 18.0,
-                                    fontWeight: FontWeight.bold,
-                                    // Đổi màu đỏ nếu đang giảm giá cho nổi bật
-                                    color: accommodation.hasDiscount
-                                        ? Colors.redAccent
-                                        : const Color(0xFF64BCE3),
-                                  ),
-                                ),
-                                TextSpan(
-                                  text: " VND",
-                                  style: TextStyle(
-                                    fontSize:
-                                        14, // Nhỏ hơn số tiền một chút cho đẹp
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.grey[700],
-                                  ),
-                                ),
-                              ],
+                          Text(
+                            '${accommodation.getFinalPriceToString()} đ',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
                             ),
                           ),
                         ],
@@ -483,106 +593,6 @@ class _SearchHotelScreenState extends State<SearchHotelScreen> {
           ],
         ),
       ),
-    );
-  }
-
-  // Helper để build badge loại hình (giữ nguyên hoặc tùy chỉnh)
-  Widget _buildBadge(IconData icon, String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: const [
-          BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: Colors.grey[800],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Widget _buildBadge(IconData icon, String label, Color color) {
-  //   return Container(
-  //     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-  //     decoration: BoxDecoration(
-  //       color: Colors.white.withOpacity(0.9),
-  //       borderRadius: BorderRadius.circular(10),
-  //     ),
-  //     child: Row(
-  //       mainAxisSize: MainAxisSize.min,
-  //       children: [
-  //         Icon(icon, size: 14, color: color),
-  //         const SizedBox(width: 4),
-  //         Text(
-  //           label,
-  //           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-  //         ),
-  //       ],
-  //     ),
-  //   );
-  // }
-
-  Widget buildSearchBar() {
-    return Row(
-      children: [
-        Expanded(
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(15.0),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: TextField(
-              onSubmitted: (value) {
-                String keyword = value.trim();
-                if (keyword.isNotEmpty) {
-                  _startSearch(keyword);
-                }
-              },
-              decoration: InputDecoration(
-                hintText: 'Bạn muốn đi đâu?',
-                hintStyle: TextStyle(color: Colors.grey[400]),
-                prefixIcon: const Icon(Icons.search, color: Colors.blueAccent),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 15),
-              ),
-              controller: _searchController,
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        TextButton(
-          // onPressed: () => Navigator.pop(context),
-          onPressed: () => context.pop(),
-          child: const Text(
-            "Hủy",
-            style: TextStyle(
-              color: Colors.redAccent,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

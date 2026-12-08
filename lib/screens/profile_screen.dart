@@ -11,6 +11,7 @@ import 'package:hotel_booking_app/core/network/app_client.dart';
 import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -25,8 +26,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final ImagePicker _picker = ImagePicker();
 
   // Màu chủ đạo
-  final Color colorTheme = const Color(0xFF64BCE3);
-  final Color colorBackground = const Color(0xFFF5F7FA); // Màu nền xám nhạt
+  final Color colorTheme = AppColors.primary;
+  final Color colorBackground = AppColors.background;
 
   // Mapping giữa enum value và display name
   static const Map<String, String> genderMapping = {
@@ -364,13 +365,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF5FC),
+                    color: AppColors.primarySoft,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFF64BCE3)),
+                    border: Border.all(color: AppColors.primaryBorder),
                   ),
                   child: const Row(
                     children: [
-                      Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF005BAA), size: 28),
+                      Icon(Icons.account_balance_wallet_rounded, color: AppColors.primary, size: 28),
                       SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -378,17 +379,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           children: [
                             Text(
                               'Ví của tôi',
-                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF005BAA)),
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary),
                             ),
                             SizedBox(height: 2),
                             Text(
-                              'Xem số dư hoàn tiền, sổ cái giao dịch & rút tiền',
-                              style: TextStyle(fontSize: 12, color: Colors.black54),
+                              'Xem số dư hoàn tiền, lịch sử giao dịch & rút tiền',
+                              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                             ),
                           ],
                         ),
                       ),
-                      Icon(Icons.chevron_right, color: Color(0xFF005BAA)),
+                      Icon(Icons.chevron_right_rounded, color: AppColors.primary),
                     ],
                   ),
                 ),

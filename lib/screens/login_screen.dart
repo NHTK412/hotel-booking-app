@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hotel_booking_app/app_state.dart';
 // Bỏ import vector_wave_clipper
 import 'package:hotel_booking_app/data/enum/oauth_provider_type_enum.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/auth/auth_login.dart';
 import 'package:hotel_booking_app/data/model/auth/auth_response.dart';
@@ -33,9 +34,9 @@ class _LoginScreenState extends State<LoginScreen> {
   late bool _obscureText;
   late bool _isLoading;
 
-  // Màu chủ đạo (Lấy từ header cũ của bạn để đồng bộ)
-  final Color primaryBlue = const Color(0xFF5496D2);
-  final Color lightBlueBg = const Color(0xFFF0F4F8);
+  // Màu chủ đạo (Đồng bộ hệ màu AppColors)
+  final Color primaryBlue = AppColors.primary;
+  final Color lightBlueBg = AppColors.surfaceMuted;
 
   @override
   void initState() {
@@ -87,9 +88,7 @@ class _LoginScreenState extends State<LoginScreen> {
               width: size.width * 0.7,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(
-                  0xFF29B6F6,
-                ).withOpacity(0.1), // Xanh dương nhạt khác
+                color: AppColors.primaryLight.withValues(alpha: 0.08),
               ),
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 60, sigmaY: 60),
@@ -114,16 +113,26 @@ class _LoginScreenState extends State<LoginScreen> {
                     // 1. Logo & Header Text
                     Center(
                       child: Container(
-                        padding: const EdgeInsets.all(12),
+                        width: 72,
+                        height: 72,
                         decoration: BoxDecoration(
-                          color: primaryBlue.withOpacity(0.1),
-                          shape: BoxShape.circle,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: primaryBlue.withValues(alpha: 0.22),
+                              blurRadius: 18,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
                         ),
-                        // Thay bằng Image.asset logo của bạn nếu có
-                        child: Icon(
-                          Icons.travel_explore_rounded,
-                          size: 40,
-                          color: primaryBlue,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(20),
+                          child: Image.asset(
+                            'assets/images/logo_splash.png',
+                            width: 72,
+                            height: 72,
+                            fit: BoxFit.cover,
+                          ),
                         ),
                       ),
                     ),
@@ -309,15 +318,13 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildForgotPassword() {
     return GestureDetector(
       onTap: () {
-        if (_email.text.isEmpty) {
-          _showErrorDialog("Vui lòng nhập email để đặt lại mật khẩu.");
-          return;
-        }
-
+        final String typedEmail = _email.text.trim();
         context.push(
           Uri(
-            path: "/password_reset",
-            queryParameters: {"email": _email.text},
+            path: "/forgot-password",
+            queryParameters: typedEmail.isNotEmpty
+                ? {"email": typedEmail}
+                : null,
           ).toString(),
         );
       },
@@ -437,7 +444,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  // Helper Input Box (Được thiết kế lại để sạch sẽ hơn trong Card)
+  // Helper Input Box (1 lớp khung chuẩn Material 3, prefixIcon nằm trong viền)
   Widget _buildInputBox({
     required IconData icon,
     required String hint,
@@ -446,28 +453,37 @@ class _LoginScreenState extends State<LoginScreen> {
     bool isPassword = false,
     Widget? suffixIcon,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: lightBlueBg, // Nền input xám xanh rất nhạt
-        borderRadius: BorderRadius.circular(16),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      child: TextField(
-        controller: controller,
-        obscureText: isPassword,
-        keyboardType: inputType,
-        style: const TextStyle(fontSize: 16, color: Colors.black87),
-        decoration: InputDecoration(
-          icon: Icon(
-            icon,
-            color: primaryBlue.withOpacity(0.7),
-            size: 22,
-          ), // Icon màu xanh nhạt
-          suffixIcon: suffixIcon,
-          hintText: hint,
-          hintStyle: TextStyle(color: Colors.grey[400], fontSize: 15),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 15),
+    return TextField(
+      controller: controller,
+      obscureText: isPassword,
+      keyboardType: inputType,
+      style: const TextStyle(fontSize: 15, color: AppColors.textPrimary),
+      decoration: InputDecoration(
+        prefixIcon: Icon(
+          icon,
+          color: primaryBlue.withValues(alpha: 0.75),
+          size: 21,
+        ),
+        suffixIcon: suffixIcon,
+        hintText: hint,
+        hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 15),
+        filled: true,
+        fillColor: lightBlueBg,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 15,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: primaryBlue, width: 1.5),
         ),
       ),
     );

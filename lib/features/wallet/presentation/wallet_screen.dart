@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/features/wallet/data/wallet_models.dart';
 import 'package:hotel_booking_app/features/wallet/data/wallet_repository.dart';
 import 'package:intl/intl.dart';
@@ -153,7 +154,7 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
                   height: 48,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF005BAA),
+                      backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                     ),
                     onPressed: () {
@@ -227,7 +228,7 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [Color(0xFF005BAA), Color(0xFF2196F3)],
+                          colors: [AppColors.primaryDark, AppColors.primaryLight],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -262,7 +263,7 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
                             child: ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.white,
-                                foregroundColor: const Color(0xFF005BAA),
+                                foregroundColor: AppColors.primary,
                               ),
                               onPressed: available >= 50000 ? _openWithdrawDialog : null,
                               icon: const Icon(Icons.account_balance),
@@ -274,7 +275,9 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
                     ),
                     TabBar(
                       controller: _tabController,
-                      labelColor: const Color(0xFF005BAA),
+                      labelColor: AppColors.primary,
+                      indicatorColor: AppColors.primary,
+                      unselectedLabelColor: AppColors.textSecondary,
                       tabs: const [
                         Tab(text: 'Lịch sử giao dịch'),
                         Tab(text: 'Yêu cầu rút tiền'),

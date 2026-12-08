@@ -107,7 +107,7 @@ class _VoucherInputWidgetState extends State<VoucherInputWidget> {
                 controller: _controller,
                 textCapitalization: TextCapitalization.characters,
                 decoration: const InputDecoration(
-                  labelText: 'Mã khuyến mãi (Voucher)',
+                  labelText: 'Mã giảm giá',
                   hintText: 'VD: SUMMER2026',
                   border: OutlineInputBorder(),
                   isDense: true,
