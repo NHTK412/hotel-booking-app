@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hotel_booking_app/app_router.dart'; // Chứa BookingParams
+import 'package:hotel_booking_app/app_router.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/booking/booking_detail.dart';
 import 'package:hotel_booking_app/data/model/booking/booking_request.dart';
@@ -14,7 +15,6 @@ import 'package:hotel_booking_app/features/payment/presentation/payment_result_s
 import 'package:hotel_booking_app/features/wallet/data/wallet_repository.dart';
 import 'package:hotel_booking_app/screens/web_view_screen.dart';
 import 'package:intl/intl.dart';
-import 'package:hotel_booking_app/core/theme/app_colors.dart';
 
 class PaymentScreen extends StatefulWidget {
   final BookingParams bookingParams;
@@ -22,13 +22,11 @@ class PaymentScreen extends StatefulWidget {
   const PaymentScreen({super.key, required this.bookingParams});
 
   @override
-  State<StatefulWidget> createState() {
-    return _PaymentScreenState();
-  }
+  State<PaymentScreen> createState() => _PaymentScreenState();
 }
 
 class _PaymentScreenState extends State<PaymentScreen> {
-  bool _isLoading = false; // Biến quản lý trạng thái loading
+  bool _isLoading = false;
   String _selectedProvider = 'VNPAY';
   double _walletBalance = 0;
 
@@ -44,20 +42,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
       if (mounted) {
         setState(() => _walletBalance = wallet.availableBalance);
       }
-    } catch (_) {
-      // Giữ mặc định 0đ nếu chưa tải được ví
-    }
+    } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
-    // 1. Tính toán số đêm (Logic chuẩn hóa ngày để tránh lỗi giờ)
-    DateTime start = DateTime(
+    final DateTime start = DateTime(
       widget.bookingParams.checkInDate!.year,
       widget.bookingParams.checkInDate!.month,
       widget.bookingParams.checkInDate!.day,
     );
-    DateTime end = DateTime(
+    final DateTime end = DateTime(
       widget.bookingParams.checkOutDate!.year,
       widget.bookingParams.checkOutDate!.month,
       widget.bookingParams.checkOutDate!.day,
@@ -65,49 +60,55 @@ class _PaymentScreenState extends State<PaymentScreen> {
     int nights = end.difference(start).inDays;
     if (nights <= 0) nights = 1;
 
-    // 2. Tính toán tiền
-    double pricePerNight = widget.bookingParams.originalPrice;
-    double totalOriginal = pricePerNight * nights;
-
-    // Tính giảm giá (bookingParams.discountedPrice là % giảm, ví dụ 20.0)
-    double discountPercent = widget.bookingParams.discountedPrice;
-    double totalDiscountAmount = totalOriginal * (discountPercent / 100);
-
-    double finalTotalPrice = totalOriginal - totalDiscountAmount;
+    final double pricePerNight = widget.bookingParams.originalPrice;
+    final double totalOriginal = pricePerNight * nights;
+    final double discountPercent = widget.bookingParams.discountedPrice;
+    final double totalDiscountAmount = totalOriginal * (discountPercent / 100);
+    final double finalTotalPrice = totalOriginal - totalDiscountAmount;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      // Hiển thị Loading toàn màn hình nếu đang xử lý
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('Xác nhận & thanh toán'),
+        leading: IconButton(
+          onPressed: () => context.pop(),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+        ),
+      ),
       body: Stack(
         children: [
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  _header(context),
-                  const SizedBox(height: 25),
-                  _detailCard(nights),
-                  const SizedBox(height: 25),
-                  _customerInfoCard(),
-                  const SizedBox(height: 25),
-                  _paymentMethodCard(finalTotalPrice),
-                  const SizedBox(height: 100), // Khoảng trống cho bottom bar
-                ],
-              ),
+          SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildOrderDetailCard(nights),
+                const SizedBox(height: 16),
+                _buildCustomerInfoCard(),
+                const SizedBox(height: 16),
+                const Text(
+                  'Phương thức thanh toán',
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _buildPaymentMethods(finalTotalPrice),
+              ],
             ),
           ),
           if (_isLoading)
             Container(
-              color: Colors.black.withOpacity(0.3),
+              color: Colors.black.withValues(alpha: 0.3),
               child: const Center(
                 child: CircularProgressIndicator(color: AppColors.primary),
               ),
             ),
         ],
       ),
-      bottomNavigationBar: _bottomBar(
-        context,
+      bottomNavigationBar: _buildBottomBar(
         totalOriginal: totalOriginal,
         totalDiscount: totalDiscountAmount,
         finalPrice: finalTotalPrice,
@@ -115,44 +116,20 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  // --- WIDGETS ---
-
-  Widget _header(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      IconButton(
-        onPressed: () => context.pop(),
-        icon: const Icon(Icons.arrow_back_ios_new, size: 18),
-      ),
-      const Text(
-        "Chi Tiết Đơn Hàng",
-        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-      ),
-      const SizedBox(width: 45),
-    ],
-  );
-
-  Widget _detailCard(int nights) {
+  Widget _buildOrderDetailCard(int nights) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         children: [
-          // Header Tên Khách Sạn
           Container(
-            padding: const EdgeInsets.all(15),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: const BoxDecoration(
               color: AppColors.primary,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(17)),
             ),
             child: Row(
               children: [
@@ -163,73 +140,82 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     widget.bookingParams.accommodationName,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
             ),
           ),
-          // Nội dung chi tiết
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   widget.bookingParams.roomTypeName,
                   style: const TextStyle(
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                     fontSize: 16,
+                    color: AppColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 15),
-                Row(
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
                   children: [
-                    _miniIconDetail(Icons.nightlight_round, "$nights Đêm"),
-                    const SizedBox(width: 20),
-                    _miniIconDetail(
-                      Icons.calendar_month,
-                      "Nhận phòng: ${widget.bookingParams.checkInTime}",
+                    _buildMiniTag(Icons.nightlight_round, '$nights đêm'),
+                    _buildMiniTag(
+                      Icons.schedule_rounded,
+                      'Nhận phòng: ${widget.bookingParams.checkInTime}',
                     ),
                   ],
                 ),
-                const Divider(height: 30),
-                _dateRow(
-                  "Nhận phòng",
+                const Divider(height: 24, color: AppColors.border),
+                _buildDateRow(
+                  'Nhận phòng',
                   _formatFullDateTime(
                     widget.bookingParams.checkInDate!,
                     widget.bookingParams.checkInTime!,
                   ),
                 ),
-                const SizedBox(height: 10),
-                _dateRow(
-                  "Trả phòng",
+                const SizedBox(height: 8),
+                _buildDateRow(
+                  'Trả phòng',
                   _formatFullDateTime(
                     widget.bookingParams.checkOutDate!,
                     widget.bookingParams.checkOutTime!,
                   ),
                 ),
-                const SizedBox(height: 15),
+                const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.green.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
+                    color: AppColors.successSoft,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.successBorder),
                   ),
-                  child: Row(
+                  child: const Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      Icon(Icons.check_circle, size: 16, color: Colors.green),
-                      SizedBox(width: 8),
+                    children: [
+                      Icon(
+                        Icons.check_circle_rounded,
+                        size: 16,
+                        color: AppColors.successText,
+                      ),
+                      SizedBox(width: 6),
                       Text(
-                        "Miễn phí hủy phòng",
+                        'Hủy phòng linh hoạt theo chính sách',
                         style: TextStyle(
-                          color: Colors.green,
-                          fontWeight: FontWeight.bold,
+                          color: AppColors.successText,
+                          fontWeight: FontWeight.w600,
                           fontSize: 12,
                         ),
                       ),
@@ -244,26 +230,34 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  Widget _customerInfoCard() {
+  Widget _buildCustomerInfoCard() {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            "Thông Tin Khách Hàng",
-            style: TextStyle(fontWeight: FontWeight.bold),
+            'Thông tin khách nhận phòng',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+              color: AppColors.textPrimary,
+            ),
           ),
-          const SizedBox(height: 15),
-          _infoRow("Họ và tên", widget.bookingParams.customerName ?? ""),
-          _infoRow("Số điện thoại", widget.bookingParams.customerPhone ?? ""),
-          _infoRow(
-            "Email",
-            widget.bookingParams.customerEmail ?? "",
+          const SizedBox(height: 12),
+          _buildInfoRow('Họ và tên', widget.bookingParams.customerName ?? ''),
+          _buildInfoRow(
+            'Số điện thoại',
+            widget.bookingParams.customerPhone ?? '',
+          ),
+          _buildInfoRow(
+            'Email',
+            widget.bookingParams.customerEmail ?? '',
             isLast: true,
           ),
         ],
@@ -271,23 +265,69 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  Widget _paymentMethodCard(double finalPrice) {
+  Widget _buildPaymentMethods(double finalPrice) {
     final bool canUseWallet = _walletBalance >= finalPrice && finalPrice > 0;
+    final formatter = NumberFormat('#,###');
+
     return Column(
       children: [
-        InkWell(
+        _buildPaymentOptionTile(
+          selected: _selectedProvider == 'VNPAY',
+          enabled: true,
+          icon: Icons.qr_code_2_rounded,
+          iconBg: AppColors.primarySoft,
+          iconColor: AppColors.primary,
+          activeBorder: AppColors.primary,
+          title: 'VNPay',
+          subtitle: 'Thẻ ATM nội địa, QR Ngân hàng & Ví VNPay',
           onTap: () => setState(() => _selectedProvider = 'VNPAY'),
-          borderRadius: BorderRadius.circular(15),
+        ),
+        const SizedBox(height: 10),
+        _buildPaymentOptionTile(
+          selected: _selectedProvider == 'WALLET',
+          enabled: canUseWallet,
+          icon: Icons.account_balance_wallet_rounded,
+          iconBg: AppColors.successSoft,
+          iconColor: AppColors.successText,
+          activeBorder: AppColors.successText,
+          title: 'Ví nội bộ',
+          subtitle:
+              'Số dư khả dụng: ${formatter.format(_walletBalance.round())} đ'
+              '${canUseWallet ? '' : ' (Chưa đủ số dư)'}',
+          onTap: canUseWallet
+              ? () => setState(() => _selectedProvider = 'WALLET')
+              : null,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPaymentOptionTile({
+    required bool selected,
+    required bool enabled,
+    required IconData icon,
+    required Color iconBg,
+    required Color iconColor,
+    required Color activeBorder,
+    required String title,
+    required String subtitle,
+    VoidCallback? onTap,
+  }) {
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.55,
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
           child: Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(15),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: _selectedProvider == 'VNPAY'
-                    ? AppColors.primary
-                    : const Color(0xFFE0E0E0),
-                width: 1.5,
+                color: selected ? activeBorder : AppColors.border,
+                width: selected ? 1.6 : 1,
               ),
             ),
             child: Row(
@@ -296,208 +336,129 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF5FC),
-                    borderRadius: BorderRadius.circular(10),
+                    color: iconBg,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
-                    Icons.qr_code_2_rounded,
-                    size: 28,
-                    color: Color(0xFF005BAA),
-                  ),
+                  child: Icon(icon, size: 24, color: iconColor),
                 ),
-                const SizedBox(width: 15),
-                const Expanded(
+                const SizedBox(width: 14),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "VNPay",
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        title,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15.5,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
-                      SizedBox(height: 2),
+                      const SizedBox(height: 2),
                       Text(
-                        "Thẻ ATM nội địa, QR Ngân hàng & Ví VNPay",
-                        style: TextStyle(fontSize: 12, color: Colors.black54),
+                        subtitle,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 Icon(
-                  _selectedProvider == 'VNPAY'
-                      ? Icons.check_circle
-                      : Icons.radio_button_unchecked,
-                  color: AppColors.primary,
+                  selected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  color: selected ? activeBorder : AppColors.textMuted,
                 ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        InkWell(
-          onTap: canUseWallet
-              ? () => setState(() => _selectedProvider = 'WALLET')
-              : null,
-          borderRadius: BorderRadius.circular(15),
-          child: Opacity(
-            opacity: canUseWallet ? 1.0 : 0.55,
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(
-                  color: _selectedProvider == 'WALLET'
-                      ? const Color(0xFF059669)
-                      : const Color(0xFFE0E0E0),
-                  width: 1.5,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.account_balance_wallet_rounded,
-                      size: 26,
-                      color: Color(0xFF059669),
-                    ),
-                  ),
-                  const SizedBox(width: 15),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          "Ví nội bộ",
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          "Số dư khả dụng: ${NumberFormat("#,###").format(_walletBalance.round())} VND"
-                          "${canUseWallet ? '' : ' (Chưa đủ số dư)'}",
-                          style: const TextStyle(fontSize: 12, color: Colors.black54),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    _selectedProvider == 'WALLET'
-                        ? Icons.check_circle
-                        : Icons.radio_button_unchecked,
-                    color: const Color(0xFF059669),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _bottomBar(
-    BuildContext context, {
+  Widget _buildBottomBar({
     required double totalOriginal,
     required double totalDiscount,
     required double finalPrice,
   }) {
+    final formatter = NumberFormat('#,###');
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        color: AppColors.surface,
+        border: const Border(top: BorderSide(color: AppColors.border)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 15,
-            offset: const Offset(0, -5),
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, -4),
           ),
         ],
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // 1. Giá gốc
-              _buildPriceDetailRow("Tổng giá phòng", totalOriginal),
-              const SizedBox(height: 8),
-
-              // 2. Giảm giá (Chỉ hiện nếu có)
-              if (totalDiscount > 0)
+              _buildPriceDetailRow('Tổng giá phòng', totalOriginal),
+              if (totalDiscount > 0) ...[
+                const SizedBox(height: 6),
                 _buildPriceDetailRow(
-                  "Giảm giá ưu đãi",
-                  -totalDiscount,
+                  'Giảm giá ưu đãi',
+                  totalDiscount,
                   isDiscount: true,
                 ),
-
+              ],
               const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Divider(
-                  height: 1,
-                  thickness: 0.5,
-                  color: Color(0xFFE0E0E0),
-                ),
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Divider(height: 1, color: AppColors.border),
               ),
-
-              // 3. Tổng thanh toán
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
-                    "Tổng thanh toán",
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    'Tổng thanh toán',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                   Text(
-                    "${NumberFormat("#,###").format(finalPrice)} VND",
+                    '${formatter.format(finalPrice)} đ',
                     style: const TextStyle(
                       fontSize: 20,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
                       color: AppColors.primary,
                     ),
                   ),
                 ],
               ),
-
-              const SizedBox(height: 20),
-
-              // Nút Thanh Toán
+              const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
-                height: 54,
+                height: 52,
                 child: ElevatedButton(
                   onPressed: _isLoading
                       ? null
                       : () => _handlePayment(finalPrice),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    disabledBackgroundColor: Colors.grey[300],
-                  ),
                   child: _isLoading
                       ? const SizedBox(
-                          width: 24,
-                          height: 24,
+                          width: 22,
+                          height: 22,
                           child: CircularProgressIndicator(
                             color: Colors.white,
-                            strokeWidth: 2,
+                            strokeWidth: 2.2,
                           ),
                         )
-                      : const Text(
-                          "THANH TOÁN NGAY",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
+                      : Text(
+                          _selectedProvider == 'WALLET'
+                              ? 'Thanh toán bằng Ví nội bộ'
+                              : 'Thanh toán qua VNPay',
                         ),
                 ),
               ),
@@ -508,41 +469,34 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  // --- LOGIC XỬ LÝ THANH TOÁN ---
-
   Future<void> _handlePayment(double finalPrice) async {
     setState(() => _isLoading = true);
 
     try {
-      // B1: Tạo Booking Request Object
-      BookingRequest bookingRequest = BookingRequest(
+      final BookingRequest bookingRequest = BookingRequest(
         roomTypeId: widget.bookingParams.roomTypeId,
         customerName: widget.bookingParams.customerName!,
         customerPhone: widget.bookingParams.customerPhone!,
         customerEmail: widget.bookingParams.customerEmail!,
         checkInDate: widget.bookingParams.checkInDate!,
         checkOutDate: widget.bookingParams.checkOutDate!,
-        // Lưu ý: Backend có thể cần giá final hoặc tự tính, ở đây mình truyền tạm
-        // Bạn cần kiểm tra xem model BookingRequest của bạn có field price không
       );
 
-      // B2: Gọi API Tạo Booking
-      ApiResponse<BookingDetail> result = await BookingRepository(
+      final ApiResponse<BookingDetail> result = await BookingRepository(
         bookingService: BookingService(),
       ).createBooking(bookingRequest);
 
       if (result.code == 200 && result.data != null) {
         final int bookingId = result.data!.bookingId;
 
-        // B3: Gọi API Tạo giao dịch thanh toán (VNPay hoặc Ví nội bộ)
         final CreatePaymentOrderRequest paymentRequest =
             CreatePaymentOrderRequest(
               bookingId: bookingId,
-              description: "Thanh toan don dat phong #$bookingId",
+              description: 'Thanh toan don dat phong #$bookingId',
               provider: _selectedProvider,
             );
 
-        ApiResponse<PaymentOrderResponse> paymentResult =
+        final ApiResponse<PaymentOrderResponse> paymentResult =
             await PaymentRepository(
               paymentService: PaymentService(),
             ).createPaymentOrder(paymentRequest);
@@ -551,73 +505,71 @@ class _PaymentScreenState extends State<PaymentScreen> {
           if (_selectedProvider == 'WALLET') {
             if (mounted) {
               Navigator.of(context).pushReplacement(
-                MaterialPageRoute(
-                  builder: (context) => PaymentResultScreen(bookingId: bookingId),
+                MaterialPageRoute<void>(
+                  builder: (context) =>
+                      PaymentResultScreen(bookingId: bookingId),
                 ),
               );
             }
           } else if (paymentResult.data!.paymentUrl.isNotEmpty) {
             final paymentUrl = paymentResult.data!.paymentUrl;
-
             if (mounted) {
               Navigator.of(context).push(
-                MaterialPageRoute(
+                MaterialPageRoute<void>(
                   builder: (context) =>
                       WebViewScreen(url: paymentUrl, bookingId: bookingId),
                 ),
               );
             }
           } else {
-            _showErrorDialog("Không nhận được đường dẫn thanh toán từ VNPay.");
+            _showErrorDialog('Không nhận được đường dẫn thanh toán từ VNPay.');
           }
         } else {
           _showErrorDialog(
-            "Lỗi tạo giao dịch thanh toán: ${paymentResult.message}",
+            'Lỗi tạo giao dịch thanh toán: ${paymentResult.message}',
           );
         }
       } else {
-        // _showErrorDialog("Lỗi đặt phòng: ${result.message}");
-        _showErrorDialog("Lỗi đặt phòng: Loại phòng không còn sẵn có.");
-
+        _showErrorDialog(
+          result.message ?? 'Loại phòng không còn sẵn có cho ngày đã chọn.',
+        );
       }
     } catch (e) {
-      _showErrorDialog("Đã xảy ra lỗi: $e");
+      _showErrorDialog('Đã xảy ra lỗi: $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
   void _showErrorDialog(String message) {
-    showDialog(
+    if (!mounted) return;
+    showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Thông báo"),
+        title: const Text('Thông báo'),
         content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text("Đóng"),
+            child: const Text('Đóng'),
           ),
         ],
       ),
     );
   }
 
-  // --- HELPERS ---
-
   String _formatFullDateTime(DateTime date, String hour) {
-    List<String> weekDays = [
-      "",
-      "Thứ 2",
-      "Thứ 3",
-      "Thứ 4",
-      "Thứ 5",
-      "Thứ 6",
-      "Thứ 7",
-      "Chủ Nhật",
+    const weekDays = [
+      '',
+      'Thứ 2',
+      'Thứ 3',
+      'Thứ 4',
+      'Thứ 5',
+      'Thứ 6',
+      'Thứ 7',
+      'Chủ Nhật',
     ];
-    String dayName = weekDays[date.weekday];
-    return "$dayName, ${DateFormat('dd/MM/yyyy').format(date)} ($hour)";
+    return '${weekDays[date.weekday]}, ${DateFormat('dd/MM/yyyy').format(date)} ($hour)';
   }
 
   Widget _buildPriceDetailRow(
@@ -628,48 +580,95 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: TextStyle(fontSize: 14, color: Colors.grey[600])),
         Text(
-          "${amount > 0 && isDiscount ? '-' : ''}${NumberFormat("#,###").format(amount.abs())} VND",
+          label,
+          style: const TextStyle(fontSize: 13.5, color: AppColors.textSecondary),
+        ),
+        Text(
+          '${isDiscount ? '-' : ''}${NumberFormat('#,###').format(amount.abs())} đ',
           style: TextStyle(
-            fontSize: 14,
+            fontSize: 13.5,
             fontWeight: FontWeight.w600,
-            color: isDiscount ? Colors.redAccent : const Color(0xFF424242),
+            color: isDiscount ? AppColors.danger : AppColors.textPrimary,
           ),
         ),
       ],
     );
   }
 
-  Widget _miniIconDetail(IconData icon, String text) => Row(
-    children: [
-      Icon(icon, size: 16, color: Colors.grey),
-      const SizedBox(width: 5),
-      Text(text, style: const TextStyle(fontSize: 13)),
-    ],
-  );
-
-  Widget _dateRow(String label, String val) => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      Text(label, style: const TextStyle(color: Colors.grey)),
-      Text(
-        val,
-        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+  Widget _buildMiniTag(IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(10),
       ),
-    ],
-  );
-
-  Widget _infoRow(String label, String val, {bool isLast = false}) => Column(
-    children: [
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(color: Colors.grey)),
-          Text(val, style: const TextStyle(fontWeight: FontWeight.bold)),
+          Icon(icon, size: 15, color: AppColors.primary),
+          const SizedBox(width: 5),
+          Text(
+            text,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
         ],
       ),
-      if (!isLast) const Divider(height: 20, color: Color(0xFFEEEEEE)),
-    ],
-  );
+    );
+  }
+
+  Widget _buildDateRow(String label, String val) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: AppColors.textSecondary, fontSize: 13.5),
+        ),
+        Text(
+          val,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 13.5,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInfoRow(String label, String val, {bool isLast = false}) {
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 13.5,
+              ),
+            ),
+            Flexible(
+              child: Text(
+                val,
+                textAlign: TextAlign.right,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13.5,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (!isLast) const Divider(height: 18, color: AppColors.border),
+      ],
+    );
+  }
 }

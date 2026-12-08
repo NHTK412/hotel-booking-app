@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
+import 'package:hotel_booking_app/data/enum/booking_status_enum.dart';
 import 'package:hotel_booking_app/data/model/booking/booking_summary.dart';
 import 'package:hotel_booking_app/data/repositories/booking_repostiory.dart';
 import 'package:hotel_booking_app/data/service/booking_service.dart';
 import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
-import 'package:hotel_booking_app/data/enum/booking_status_enum.dart';
-import 'package:hotel_booking_app/data/model/booking/booking_detail.dart';
-// Import Repository của bạn
-// import 'package:hotel_booking_app/data/repository/booking_repository.dart';
 
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
@@ -24,82 +22,57 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
-
-  // LIST 1: Dùng để hiện dấu chấm trên lịch (Lấy theo Tháng)
   List<BookingSummary> _monthEvents = [];
-
-  // LIST 2: Dùng để hiện danh sách chi tiết bên dưới (Lấy theo Ngày)
   List<BookingSummary> _selectedDayBookings = [];
-
-  bool _isLoadingList = false; // Loading cho phần danh sách dưới
+  bool _isLoadingList = false;
 
   @override
   void initState() {
     super.initState();
     _selectedDay = _focusedDay;
-
-    // 1. Lấy dữ liệu tổng quan cho tháng hiện tại (để hiện chấm)
     _fetchMonthBookings(_focusedDay);
-
-    // 2. Lấy chi tiết đơn của ngày hôm nay (để hiện list)
     _fetchDayBookings(_focusedDay);
   }
 
-  // --- API 1: Lấy dữ liệu theo THÁNG (để hiện Marker trên lịch) ---
   Future<void> _fetchMonthBookings(DateTime date) async {
     try {
       final response = await _bookingRepository.getBookingByMe(
-        // month: date.month,
-        // year: date.year,
-        // month: 1,
-        // year: 2026,
         year: date.year,
         month: date.month,
-        size: 100, // Lấy số lượng lớn để bao phủ cả tháng
-        status: BookingStatusEnum.pending, // Chỉ lấy các booking đang chờ xử lý
+        size: 100,
+        status: BookingStatusEnum.pending,
       );
-
-      setState(() {
-        _monthEvents = response.data ?? [];
-      });
-    } catch (e) {
-      debugPrint("Lỗi lấy dữ liệu tháng: $e");
-    }
+      if (mounted) {
+        setState(() => _monthEvents = response.data ?? []);
+      }
+    } catch (_) {}
   }
 
-  // --- API 2: Lấy dữ liệu theo NGÀY (để hiện List bên dưới) ---
   Future<void> _fetchDayBookings(DateTime date) async {
     setState(() {
       _isLoadingList = true;
-      _selectedDayBookings = []; // Clear list cũ trước khi load mới
+      _selectedDayBookings = [];
     });
 
     try {
-      debugPrint(
-        "Fetching bookings for day: ${date.day}-${date.month}-${date.year}",
-      );
       final response = await _bookingRepository.getBookingByMe(
-        day: date.day, // Truyền thêm Day
+        day: date.day,
         month: date.month,
         year: date.year,
         size: 50,
         status: BookingStatusEnum.pending,
       );
-
-      setState(() {
-        _selectedDayBookings = response.data ?? [];
-      });
-    } catch (e) {
-      debugPrint("Lỗi lấy dữ liệu ngày: $e");
+      if (mounted) {
+        setState(() => _selectedDayBookings = response.data ?? []);
+      }
+    } catch (_) {
     } finally {
-      setState(() {
-        _isLoadingList = false;
-      });
+      if (mounted) {
+        setState(() => _isLoadingList = false);
+      }
     }
   }
 
-  // Hàm filter local dùng cho eventLoader của TableCalendar
-  // Nó lấy từ _monthEvents để quyết định ngày nào có dấu chấm
   List<BookingSummary> _getEventsForDay(DateTime day) {
     return _monthEvents
         .where((booking) => isSameDay(booking.checkInAt, day))
@@ -109,39 +82,31 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      body: SafeArea(
-        child: Column(
-          children: [
-            const SizedBox(height: 10),
-            _buildTopBar(),
-            const SizedBox(height: 20),
-            _buildCalendarCard(),
-            const SizedBox(height: 20),
-            _buildListHeader(),
-
-            // Hiển thị loading riêng cho phần list hoặc hiển thị danh sách
-            Expanded(
-              child: _isLoadingList
-                  ? const Center(child: CircularProgressIndicator())
-                  : _buildBookingList(_selectedDayBookings),
-            ),
-          ],
-        ),
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('Lịch trình đặt phòng'),
+        actions: [
+          TextButton.icon(
+            onPressed: () => context.push('/calendar_detail'),
+            icon: const Icon(Icons.list_alt_rounded, size: 18),
+            label: const Text('Tất cả'),
+          ),
+        ],
       ),
-    );
-  }
-
-  Widget _buildTopBar() {
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 20),
-      child: Text(
-        "Lịch Trình Đặt Phòng",
-        style: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.bold,
-          color: Colors.black87,
-        ),
+      body: Column(
+        children: [
+          const SizedBox(height: 12),
+          _buildCalendarCard(),
+          const SizedBox(height: 16),
+          _buildListHeader(),
+          Expanded(
+            child: _isLoadingList
+                ? const Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  )
+                : _buildBookingList(_selectedDayBookings),
+          ),
+        ],
       ),
     );
   }
@@ -151,13 +116,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
       margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -166,71 +132,59 @@ class _CalendarScreenState extends State<CalendarScreen> {
         lastDay: DateTime.utc(2030, 12, 31),
         focusedDay: _focusedDay,
         selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-
-        // Cấu hình Header
         headerStyle: const HeaderStyle(
           formatButtonVisible: false,
           titleCentered: true,
-          titleTextStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+          titleTextStyle: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 16.5,
+            color: AppColors.textPrimary,
+          ),
         ),
-
-        // Cấu hình Style
         calendarStyle: CalendarStyle(
           markerDecoration: const BoxDecoration(
-            color: Colors.orange,
+            color: AppColors.accent,
             shape: BoxShape.circle,
           ),
           selectedDecoration: const BoxDecoration(
-            color: Colors.blueAccent,
+            color: AppColors.primary,
             shape: BoxShape.circle,
           ),
           todayDecoration: BoxDecoration(
-            color: Colors.blueAccent.withOpacity(0.1),
+            color: AppColors.primarySoft,
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.blueAccent, width: 1),
+            border: Border.all(color: AppColors.primary, width: 1.2),
           ),
           todayTextStyle: const TextStyle(
-            color: Colors.blueAccent,
-            fontWeight: FontWeight.bold,
+            color: AppColors.primary,
+            fontWeight: FontWeight.w700,
           ),
         ),
-
-        // 1. Khi chọn ngày -> Gọi API lấy chi tiết ngày đó
         onDaySelected: (selectedDay, focusedDay) {
           if (!isSameDay(_selectedDay, selectedDay)) {
             setState(() {
               _selectedDay = selectedDay;
               _focusedDay = focusedDay;
             });
-            // Gọi API lấy list chi tiết cho ngày được chọn
             _fetchDayBookings(selectedDay);
           }
         },
-
-        // 2. Khi lướt qua tháng mới -> Gọi API lấy dữ liệu marker cho tháng đó
         onPageChanged: (focusedDay) {
-          // _focusedDay = focusedDay;
-          // _fetchMonthBookings(focusedDay);
-          debugPrint("Tháng mới: ${focusedDay.month}-${focusedDay.year}");
-          setState(() {
-            _focusedDay = focusedDay;
-          });
+          setState(() => _focusedDay = focusedDay);
           _fetchMonthBookings(focusedDay);
         },
-
-        // 3. Load dấu chấm từ dữ liệu tháng (_monthEvents)
         eventLoader: _getEventsForDay,
       ),
     );
   }
 
   Widget _buildListHeader() {
-    String dateLabel = DateFormat(
-      'dd MMMM, yyyy',
+    final String dateLabel = DateFormat(
+      'dd/MM/yyyy',
     ).format(_selectedDay ?? DateTime.now());
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -238,22 +192,25 @@ class _CalendarScreenState extends State<CalendarScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                "Danh sách đơn",
-                style: TextStyle(color: Colors.grey, fontSize: 14),
+                'Đơn đặt phòng trong ngày',
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12.5,
+                ),
               ),
               Text(
                 dateLabel,
                 style: const TextStyle(
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                   fontSize: 16,
+                  color: AppColors.textPrimary,
                 ),
               ),
             ],
           ),
-          TextButton.icon(
-            onPressed: () => context.push("/calendar_detail"),
-            icon: const Icon(Icons.list_alt, size: 18),
-            label: const Text("Tất cả"),
+          TextButton(
+            onPressed: () => context.push('/calendar_detail'),
+            child: const Text('Xem chi tiết'),
           ),
         ],
       ),
@@ -264,17 +221,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (bookings.isEmpty) {
       return Center(
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
+          mainAxisSize: MainAxisSize.min,
+          children: const [
             Icon(
               Icons.calendar_today_outlined,
-              size: 48,
-              color: Colors.grey[300],
+              size: 46,
+              color: AppColors.textMuted,
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 10),
             Text(
-              "Không có lịch trình ngày này",
-              style: TextStyle(color: Colors.grey[500]),
+              'Không có lịch trình nhận phòng trong ngày này',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
             ),
           ],
         ),
@@ -282,105 +239,119 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
       itemCount: bookings.length,
       itemBuilder: (context, index) => _buildBookingItem(bookings[index]),
     );
   }
 
   Widget _buildBookingItem(BookingSummary booking) {
-    // (Code UI Item giữ nguyên như cũ)
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.withOpacity(0.1)),
-      ),
-      child: Row(
-        children: [
-          _getStatusIcon(booking.status),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final Color statusColor = _getStatusColor(booking.status);
+
+    return GestureDetector(
+      onTap: () => context.push('/calendar_detail'),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: statusColor.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                _getIconData(booking.status),
+                color: statusColor,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    booking.customerName,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15.5,
+                      color: AppColors.textPrimary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'SĐT: ${booking.customerPhone}',
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  booking.customerName,
+                  NumberFormat.currency(
+                    locale: 'vi',
+                    symbol: 'đ',
+                  ).format(booking.finalPrice),
                   style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: AppColors.primary,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  "SĐT: ${booking.customerPhone}",
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                const SizedBox(height: 5),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    booking.status.toString(),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: statusColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                NumberFormat.currency(
-                  locale: 'vi',
-                  symbol: 'đ',
-                ).format(booking.finalPrice),
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.blueAccent,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                "${booking.status.toString()}",
-                style: TextStyle(
-                  fontSize: 11,
-                  color: _getStatusColor(booking.status),
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  // --- Các hàm Helper UI ---
   Color _getStatusColor(BookingStatusEnum status) {
     switch (status) {
       case BookingStatusEnum.pending:
-        return const Color(0xFFF57C00); // Muted orange
+        return AppColors.warningText;
       case BookingStatusEnum.checkIn:
-        return const Color(0xFF1976D2); // Muted blue
+        return AppColors.info;
       case BookingStatusEnum.checkedOut:
-        return const Color(0xFF388E3C); // Muted green
+        return AppColors.successText;
       case BookingStatusEnum.canceled:
-        return const Color(0xFFD32F2F); // Muted red
+        return AppColors.danger;
       case BookingStatusEnum.waitingForPayment:
-        return const Color(0xFFFBC02D); // Muted yellow
+        return AppColors.waitingPayment;
     }
-  }
-
-  Widget _getStatusIcon(BookingStatusEnum status) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: _getStatusColor(status).withOpacity(0.1),
-        shape: BoxShape.circle,
-      ),
-      child: Icon(
-        _getIconData(status),
-        color: _getStatusColor(status),
-        size: 20,
-      ),
-    );
   }
 
   IconData _getIconData(BookingStatusEnum status) {

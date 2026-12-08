@@ -13,7 +13,7 @@ import 'package:hotel_booking_app/data/repositories/payment_repository.dart';
 import 'package:hotel_booking_app/data/service/booking_service.dart';
 import 'package:hotel_booking_app/data/service/review_service.dart';
 import 'package:hotel_booking_app/data/service/payment_service.dart';
-import 'package:hotel_booking_app/screens/map_screen.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/screens/web_view_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -48,34 +48,34 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
     return DefaultTabController(
       length: 5,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F9FD),
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          backgroundColor: Colors.white,
+          backgroundColor: AppColors.surface,
           elevation: 0,
           leading: IconButton(
             icon: const Icon(
-              Icons.arrow_back_ios_new,
-              color: Colors.black,
-              size: 20,
+              Icons.arrow_back_ios_new_rounded,
+              color: AppColors.textPrimary,
+              size: 18,
             ),
             onPressed: () => context.pop(),
           ),
           centerTitle: true,
           title: const Text(
-            "Lịch Trình Chi Tiết",
+            'Lịch trình chi tiết',
             style: TextStyle(
-              color: Colors.black,
-              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w700,
               fontSize: 18,
             ),
           ),
           bottom: const TabBar(
             isScrollable: true,
-            labelColor: Colors.blueAccent,
-            unselectedLabelColor: Colors.grey,
-            indicatorColor: Colors.blueAccent,
+            labelColor: AppColors.primary,
+            unselectedLabelColor: AppColors.textSecondary,
+            indicatorColor: AppColors.primary,
             indicatorWeight: 3,
-            labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
             tabs: [
               Tab(text: "Chờ thanh toán"),
               Tab(text: "Chờ nhận"),
@@ -148,13 +148,14 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -215,8 +216,8 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
                         symbol: 'đ',
                       ).format(booking.finalPrice),
                       style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.blueAccent,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
                       ),
                     ),
                   ],
@@ -412,7 +413,7 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
                           icon: Icon(
                             Icons.map,
                             size: 20,
-                            color: Colors.blueAccent,
+                            color: AppColors.primary,
                           ),
                         ), // Nút bản đồ
                       ],
@@ -471,7 +472,7 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: Colors.blueAccent.withOpacity(0.05),
+                        color: AppColors.primary.withOpacity(0.05),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Column(
@@ -492,7 +493,7 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
                             "Thanh toán cuối",
                             booking.finalPrice,
                             isTotal: true,
-                            color: Colors.blueAccent,
+                            color: AppColors.primary,
                           ),
                         ],
                       ),
@@ -605,10 +606,10 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
                                   _handlePayment(booking);
                                 },
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.blueAccent,
+                                  backgroundColor: AppColors.primary,
                                   foregroundColor: Colors.white,
                                   elevation: 5,
-                                  shadowColor: Colors.blueAccent.withOpacity(
+                                  shadowColor: AppColors.primary.withOpacity(
                                     0.5,
                                   ),
                                   shape: RoundedRectangleBorder(
@@ -856,7 +857,7 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
       case BookingStatusEnum.pending:
         return Colors.orange;
       case BookingStatusEnum.checkIn:
-        return Colors.blue;
+        return AppColors.info;
       case BookingStatusEnum.checkedOut:
         return Colors.green;
       case BookingStatusEnum.canceled:
