@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hotel_booking_app/config/app_config.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:hotel_booking_app/data/model/accommodation/accommodation_summary.dart';
 import 'package:hotel_booking_app/data/repositories/accommodation_repository.dart';
@@ -44,7 +44,7 @@ class _FavoriteHotelScreenState extends State<FavoriteHotelScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FB), // Màu nền xám nhạt hiện đại
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(
           "Danh Sách Yêu Thích",
@@ -228,11 +228,11 @@ class _FavoriteHotelScreenState extends State<FavoriteHotelScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      hotel.accommodationName ?? "Tên khách sạn",
+                      hotel.accommodationName ?? 'Tên khách sạn',
                       style: const TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF2D3142),
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -240,17 +240,17 @@ class _FavoriteHotelScreenState extends State<FavoriteHotelScreen> {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Icon(
-                          Icons.location_on,
+                        const Icon(
+                          Icons.location_on_outlined,
                           size: 14,
-                          color: Colors.blue[400],
+                          color: AppColors.primary,
                         ),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            hotel.address ?? "Địa chỉ",
-                            style: TextStyle(
-                              color: Colors.grey[600],
+                            hotel.address ?? 'Chưa cập nhật địa chỉ',
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
                               fontSize: 13,
                             ),
                             maxLines: 1,
@@ -267,17 +267,17 @@ class _FavoriteHotelScreenState extends State<FavoriteHotelScreen> {
                           text: TextSpan(
                             children: [
                               TextSpan(
-                                text: "${hotel.getFinalPriceToString()} VNĐ",
+                                text: '${hotel.getFinalPriceToString()} đ',
                                 style: const TextStyle(
-                                  color: Colors.blue,
-                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w800,
                                   fontSize: 18,
                                 ),
                               ),
-                              TextSpan(
-                                text: " /đêm",
+                              const TextSpan(
+                                text: ' / đêm',
                                 style: TextStyle(
-                                  color: Colors.grey[500],
+                                  color: AppColors.textMuted,
                                   fontSize: 13,
                                 ),
                               ),
@@ -290,14 +290,14 @@ class _FavoriteHotelScreenState extends State<FavoriteHotelScreen> {
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.blue[50],
+                            color: AppColors.primarySoft,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Text(
-                            "Chi tiết",
+                            'Chi tiết',
                             style: TextStyle(
-                              color: Colors.blue,
-                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),

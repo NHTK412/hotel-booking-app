@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hotel_booking_app/app_state.dart';
 // Bỏ import vector_wave_clipper
 import 'package:hotel_booking_app/data/enum/oauth_provider_type_enum.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/auth/auth_login.dart';
 import 'package:hotel_booking_app/data/model/auth/auth_response.dart';
@@ -33,9 +34,9 @@ class _LoginScreenState extends State<LoginScreen> {
   late bool _obscureText;
   late bool _isLoading;
 
-  // Màu chủ đạo (Lấy từ header cũ của bạn để đồng bộ)
-  final Color primaryBlue = const Color(0xFF5496D2);
-  final Color lightBlueBg = const Color(0xFFF0F4F8);
+  // Màu chủ đạo (Đồng bộ hệ màu AppColors)
+  final Color primaryBlue = AppColors.primary;
+  final Color lightBlueBg = AppColors.surfaceMuted;
 
   @override
   void initState() {
@@ -87,9 +88,7 @@ class _LoginScreenState extends State<LoginScreen> {
               width: size.width * 0.7,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(
-                  0xFF29B6F6,
-                ).withOpacity(0.1), // Xanh dương nhạt khác
+                color: AppColors.primaryLight.withValues(alpha: 0.08),
               ),
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 60, sigmaY: 60),

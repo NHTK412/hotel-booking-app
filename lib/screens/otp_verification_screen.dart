@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/auth/verify_otp_response.dart';
 import 'package:hotel_booking_app/data/repositories/auth_repository.dart';
@@ -18,8 +19,8 @@ class OtpVerificationScreen extends StatefulWidget {
 
 class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   static const int _otpLength = 6;
-  static const Color _primaryBlue = Color(0xFF0284C7);
-  static const Color _lightBlueBg = Color(0xFFF0F9FF);
+  static const Color _primaryBlue = AppColors.primary;
+  static const Color _lightBlueBg = AppColors.primarySoft;
 
   Timer? _timer;
   int _secondsRemaining = 60;
