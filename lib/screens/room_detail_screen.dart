@@ -13,6 +13,7 @@ import 'package:hotel_booking_app/data/service/review_service.dart';
 import 'package:hotel_booking_app/data/service/room_type_service.dart';
 import 'package:intl/intl.dart';
 import 'package:readmore/readmore.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class RoomDetailScreen extends StatefulWidget {
   final int roomTypeId;
@@ -452,34 +453,119 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
             letterSpacing: -0.3,
           ),
         ),
-        const SizedBox(height: 10),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 2),
-              child: Icon(
+        const SizedBox(height: 12),
+        _buildAddressCard(roomType),
+      ],
+    );
+  }
+
+  Future<void> _openGoogleMaps(RoomTypeDetail roomType) async {
+    final String address = (roomType.localtion ?? '').trim();
+    if (address.isEmpty) return;
+
+    final Uri mapsUri = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}',
+    );
+    try {
+      final bool launched = await launchUrl(
+        mapsUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không thể mở Google Maps trên thiết bị này.'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Không thể mở Google Maps trên thiết bị này.'),
+        ),
+      );
+    }
+  }
+
+  Widget _buildAddressCard(RoomTypeDetail roomType) {
+    final String address =
+        (roomType.localtion != null && roomType.localtion!.trim().isNotEmpty)
+        ? roomType.localtion!.trim()
+        : 'Chưa cập nhật địa chỉ';
+    final bool hasAddress = address != 'Chưa cập nhật địa chỉ';
+
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: hasAddress ? () => _openGoogleMaps(roomType) : null,
+        borderRadius: BorderRadius.circular(14),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              const Icon(
                 Icons.location_on_rounded,
                 color: _primaryColor,
-                size: 18,
+                size: 19,
               ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                roomType.localtion ?? 'Chưa cập nhật địa chỉ',
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: _textSecondary,
-                  height: 1.4,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  address,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: _textSecondary,
+                    height: 1.35,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
               ),
-            ),
-          ],
+              if (hasAddress) ...[
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primarySoft,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppColors.primaryBorder),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.directions_rounded,
+                        size: 15,
+                        color: AppColors.primary,
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        'Bản đồ',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 

@@ -42,6 +42,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static const List<Map<String, dynamic>> types = [
     {
+      'icon': Icons.apps_rounded,
+      'label': 'Tất cả',
+      'id': 0,
+      'json': null,
+    },
+    {
       'icon': Icons.hotel_outlined,
       'label': 'Khách sạn',
       'id': 1,
@@ -174,7 +180,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _refreshAccommodationData(int? locId) {
-    final String selectedType = types[typeAccommodationSelect]['json'] as String;
+    final String? selectedType =
+        types[typeAccommodationSelect]['json'] as String?;
     _nearbyFuture = _accommodationRepository.getAllAccommodations(
       page: 0,
       size: 10,
@@ -932,19 +939,79 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Text(
+                    item.accommodationName ?? 'Chưa có tên',
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 5),
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 14,
+                        color: AppColors.textMuted,
+                      ),
+                      const SizedBox(width: 3),
                       Expanded(
                         child: Text(
-                          item.accommodationName ?? 'Chưa có tên',
+                          item.address ?? 'Chưa cập nhật địa chỉ',
                           style: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (item.hasDiscount)
+                              Text(
+                                '${item.getOriginalPriceToString()} đ',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppColors.textMuted,
+                                  decoration: TextDecoration.lineThrough,
+                                ),
+                              ),
+                            RichText(
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              text: TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: '${item.getFinalPriceToString()} đ',
+                                    style: const TextStyle(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  const TextSpan(
+                                    text: ' / đêm',
+                                    style: TextStyle(
+                                      color: AppColors.textMuted,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       if (rating > 0) ...[
@@ -981,59 +1048,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ],
-                  ),
-                  const SizedBox(height: 5),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.location_on_outlined,
-                        size: 14,
-                        color: AppColors.textMuted,
-                      ),
-                      const SizedBox(width: 3),
-                      Expanded(
-                        child: Text(
-                          item.address ?? 'Chưa cập nhật địa chỉ',
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.textSecondary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  if (item.hasDiscount)
-                    Text(
-                      '${item.getOriginalPriceToString()} đ',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.textMuted,
-                        decoration: TextDecoration.lineThrough,
-                      ),
-                    ),
-                  RichText(
-                    text: TextSpan(
-                      children: [
-                        TextSpan(
-                          text: '${item.getFinalPriceToString()} đ',
-                          style: const TextStyle(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 16,
-                          ),
-                        ),
-                        const TextSpan(
-                          text: ' / đêm',
-                          style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                 ],
               ),
