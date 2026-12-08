@@ -396,7 +396,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  // Helper Widget Input (Đồng bộ style với Login)
+  // Helper Widget Input (1 lớp khung chuẩn Material 3, prefixIcon nằm trong viền)
   Widget _buildInputBox({
     required TextEditingController controller,
     required IconData icon,
@@ -405,24 +405,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
     bool isPassword = false,
     Widget? suffixIcon,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: lightBlueBg,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      child: TextField(
-        controller: controller,
-        obscureText: isPassword,
-        keyboardType: inputType,
-        style: const TextStyle(fontSize: 16, color: Colors.black87),
-        decoration: InputDecoration(
-          icon: Icon(icon, color: primaryBlue.withOpacity(0.7), size: 22),
-          suffixIcon: suffixIcon,
-          hintText: hint,
-          hintStyle: TextStyle(color: Colors.grey[400], fontSize: 15),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+    return TextField(
+      controller: controller,
+      obscureText: isPassword,
+      keyboardType: inputType,
+      style: const TextStyle(fontSize: 15, color: AppColors.textPrimary),
+      decoration: InputDecoration(
+        prefixIcon: Icon(
+          icon,
+          color: primaryBlue.withValues(alpha: 0.75),
+          size: 21,
+        ),
+        suffixIcon: suffixIcon,
+        hintText: hint,
+        hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 15),
+        filled: true,
+        fillColor: lightBlueBg,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 15,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: primaryBlue, width: 1.5),
         ),
       ),
     );

@@ -249,7 +249,14 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
           keyboardType: TextInputType.number,
           maxLength: 1,
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
-          decoration: const InputDecoration(counterText: "", border: InputBorder.none),
+          decoration: const InputDecoration(
+            counterText: "",
+            filled: false,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            contentPadding: EdgeInsets.zero,
+          ),
           onChanged: (value) {
             if (value.isNotEmpty) {
               if (index < _otpLength - 1) {
