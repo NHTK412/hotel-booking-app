@@ -1,37 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hotel_booking_app/app_router.dart';
-import 'package:hotel_booking_app/config/app_config.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:hotel_booking_app/data/enum/amenity_enum.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/review/review_summary.dart';
 import 'package:hotel_booking_app/data/model/roomtype/room_type_detail.dart';
-// import 'package:hotel_booking_app/data/model/roomtype/room_type_detail.dart'; // Sử dụng class model ở trên
 import 'package:hotel_booking_app/data/repositories/review_repository.dart';
 import 'package:hotel_booking_app/data/repositories/room_type_repository.dart';
 import 'package:hotel_booking_app/data/service/review_service.dart';
 import 'package:hotel_booking_app/data/service/room_type_service.dart';
-import 'package:hotel_booking_app/screens/booking_screen.dart';
-import 'package:readmore/readmore.dart';
 import 'package:intl/intl.dart';
+import 'package:readmore/readmore.dart';
 
 class RoomDetailScreen extends StatefulWidget {
   final int roomTypeId;
 
-  const RoomDetailScreen({Key? key, required this.roomTypeId})
-    : super(key: key);
+  const RoomDetailScreen({super.key, required this.roomTypeId});
 
   @override
-  _RoomDetailScreenState createState() => _RoomDetailScreenState();
+  State<RoomDetailScreen> createState() => _RoomDetailScreenState();
 }
 
 class _RoomDetailScreenState extends State<RoomDetailScreen> {
-  late Future<ApiResponse<RoomTypeDetail>> _roomDetailFuture;
+  static const Color _primaryColor = AppColors.primary;
+  static const Color _surfaceSoft = AppColors.surfaceSoft;
+  static const Color _borderColor = AppColors.border;
+  static const Color _textPrimary = AppColors.textPrimary;
+  static const Color _textSecondary = AppColors.textSecondary;
 
+  late Future<ApiResponse<RoomTypeDetail>> _roomDetailFuture;
   final RoomTypeRepository _roomTypeRepository = RoomTypeRepository(
     RoomTypeService(),
   );
+  final PageController _galleryController = PageController();
+  int _currentImageIndex = 0;
 
   @override
   void initState() {
@@ -40,226 +44,436 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: FutureBuilder<ApiResponse<RoomTypeDetail>>(
-          future: _roomDetailFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            } else if (snapshot.hasError) {
-              return Center(child: Text("Lỗi: ${snapshot.error}"));
-            } else if (snapshot.hasData && snapshot.data?.data != null) {
-              final roomTypeDetail = snapshot.data!.data!;
+  void dispose() {
+    _galleryController.dispose();
+    super.dispose();
+  }
 
-              // Tính toán giá để truyền vào nút đặt phòng
-              final double finalPrice = roomTypeDetail.getFinalPrice();
+  List<String> _buildGalleryImages(RoomTypeDetail detail) {
+    final List<String> all = [];
+    if (detail.image != null && detail.image!.trim().isNotEmpty) {
+      all.add(detail.image!.trim());
+    }
+    for (final img in detail.imagesPreview) {
+      final trimmed = img.trim();
+      if (trimmed.isNotEmpty && !all.contains(trimmed)) {
+        all.add(trimmed);
+      }
+    }
+    return all;
+  }
 
-              return Stack(
-                children: [
-                  Positioned.fill(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(25, 20, 25, 100),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const DetailHeader(),
-                          const SizedBox(height: 20),
-                          _createImageBanner(roomTypeDetail.image ?? ""),
-                          const SizedBox(height: 25),
-
-                          // --- UPDATED: Truyền toàn bộ object để hiển thị giá ---
-                          _createDetailTitle(roomType: roomTypeDetail),
-
-                          const SizedBox(height: 15),
-                          _createBasicInfoRow(
-                            bedroom: roomTypeDetail.bedroom ?? 0,
-                            capacity: roomTypeDetail.capacity ?? 0,
-                          ),
-                          const SizedBox(height: 20),
-                          const Divider(thickness: 1, color: Color(0xFFEEEEEE)),
-                          const SizedBox(height: 15),
-                          const Text(
-                            "Tiện ích",
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          _createCategory(roomTypeDetail.amenities),
-                          const SizedBox(height: 25),
-                          _buildDescription(
-                            roomTypeDetail.description ?? "Chưa có mô tả",
-                          ),
-                          const SizedBox(height: 25),
-                          if (roomTypeDetail.imagesPreview.isNotEmpty)
-                            DetailPreview(images: roomTypeDetail.imagesPreview),
-                          const SizedBox(height: 25),
-                          ReviewSection(roomTypeId: widget.roomTypeId),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    child: Container(
-                      padding: const EdgeInsets.all(20.0),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.05),
-                            offset: const Offset(0, -4),
-                            blurRadius: 10,
-                          ),
-                        ],
-                      ),
-                      child: BookingButton(
-                        roomTypeId: widget.roomTypeId,
-                        // --- UPDATED: Sử dụng giá Final ---
-                        price: roomTypeDetail.price ?? 0,
-                        accommodationName: "Demo Accommodation",
-                        roomTypeName: roomTypeDetail.name ?? "",
-                        discountedPrice: roomTypeDetail.discount ?? 0,
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            } else {
-              return const Center(child: Text("Không tìm thấy dữ liệu"));
-            }
-          },
+  void _openFullScreenGallery(List<String> images, int initialIndex) {
+    if (images.isEmpty) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _FullScreenGalleryPage(
+          images: images,
+          initialIndex: initialIndex,
         ),
       ),
     );
   }
 
-  // --- WIDGET CẬP NHẬT HIỂN THỊ GIÁ ---
-  Widget _createDetailTitle({required RoomTypeDetail roomType}) {
-    // Lấy thông tin giá từ Model
-    String originalPrice = roomType.getOriginalPriceToString(); // Giá gốc
-    String finalPrice = roomType.getFinalPriceToString(); // Giá sau giảm
-    String? discountBadge = roomType.getDiscountString(); // "-20%"
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: FutureBuilder<ApiResponse<RoomTypeDetail>>(
+        future: _roomDetailFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(color: _primaryColor),
+            );
+          }
 
-    // Kiểm tra xem có giảm giá không (nếu discount > 0)
-    bool hasDiscount = (roomType.discount != null && roomType.discount! > 0);
+          if (snapshot.hasError) {
+            return _buildErrorState(
+              'Không thể tải thông tin phòng. Vui lòng thử lại.',
+            );
+          }
+
+          final roomTypeDetail = snapshot.data?.data;
+          if (roomTypeDetail == null) {
+            return _buildErrorState('Không tìm thấy thông tin phòng.');
+          }
+
+          final galleryImages = _buildGalleryImages(roomTypeDetail);
+
+          return Scaffold(
+            backgroundColor: Colors.white,
+            body: CustomScrollView(
+              slivers: [
+                _buildHeroSliverAppBar(roomTypeDetail, galleryImages),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildTitleAndLocation(roomTypeDetail),
+                        const SizedBox(height: 18),
+                        _buildHighlightsStrip(roomTypeDetail),
+                        const SizedBox(height: 24),
+                        const Divider(height: 1, color: _borderColor),
+                        const SizedBox(height: 22),
+                        _buildAmenitiesSection(roomTypeDetail.amenities),
+                        const SizedBox(height: 24),
+                        const Divider(height: 1, color: _borderColor),
+                        const SizedBox(height: 22),
+                        _buildDescriptionSection(
+                          roomTypeDetail.description ??
+                              'Chưa có mô tả chi tiết cho hạng phòng này.',
+                        ),
+                        const SizedBox(height: 24),
+                        _buildStayPolicyCard(),
+                        const SizedBox(height: 26),
+                        ReviewSection(roomTypeId: widget.roomTypeId),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            bottomNavigationBar: _buildStickyBottomBar(roomTypeDetail),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildErrorState(String message) {
+    return SafeArea(
+      child: Column(
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: IconButton(
+              onPressed: () => context.pop(),
+              icon: const Icon(Icons.arrow_back_ios_new_rounded),
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.hotel_outlined,
+                      size: 56,
+                      color: Colors.grey[400],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: _textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: () {
+                        setState(() {
+                          _roomDetailFuture = _roomTypeRepository
+                              .getRoomTypeById(widget.roomTypeId);
+                        });
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _primaryColor,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text('Thử lại'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  SliverAppBar _buildHeroSliverAppBar(
+    RoomTypeDetail detail,
+    List<String> galleryImages,
+  ) {
+    final bool hasImages = galleryImages.isNotEmpty;
+    final int totalImages = hasImages ? galleryImages.length : 1;
+    final int safeIndex = _currentImageIndex.clamp(0, totalImages - 1);
+
+    return SliverAppBar(
+      expandedHeight: 300,
+      pinned: true,
+      stretch: true,
+      backgroundColor: Colors.white,
+      foregroundColor: _textPrimary,
+      elevation: 0.5,
+      leadingWidth: 64,
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 14, top: 8, bottom: 8),
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.92),
+          shape: const CircleBorder(),
+          elevation: 2,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => context.pop(),
+            child: const Icon(
+              Icons.arrow_back_ios_new_rounded,
+              size: 18,
+              color: _textPrimary,
+            ),
+          ),
+        ),
+      ),
+      flexibleSpace: FlexibleSpaceBar(
+        background: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (hasImages)
+              PageView.builder(
+                controller: _galleryController,
+                itemCount: galleryImages.length,
+                onPageChanged: (index) {
+                  setState(() => _currentImageIndex = index);
+                },
+                itemBuilder: (context, index) {
+                  return GestureDetector(
+                    onTap: () => _openFullScreenGallery(galleryImages, index),
+                    child: Image.network(
+                      MediaUrlResolver.resolve(galleryImages[index]),
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      errorBuilder: (_, __, ___) => _buildImagePlaceholder(),
+                    ),
+                  );
+                },
+              )
+            else
+              _buildImagePlaceholder(),
+
+            // Gradient nhẹ phía trên để nút Back luôn rõ
+            IgnorePointer(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.34),
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.28),
+                    ],
+                    stops: const [0.0, 0.4, 1.0],
+                  ),
+                ),
+              ),
+            ),
+
+            // Chỉ số ảnh (VD: 1 / 5) + gợi ý bấm phóng to
+            if (hasImages)
+              Positioned(
+                right: 16,
+                bottom: 16,
+                child: GestureDetector(
+                  onTap: () => _openFullScreenGallery(galleryImages, safeIndex),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.photo_library_outlined,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${safeIndex + 1} / ${galleryImages.length}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+            // Chấm chỉ báo trang ở giữa dưới
+            if (galleryImages.length > 1)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 18,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(
+                    galleryImages.length.clamp(0, 6),
+                    (index) {
+                      final isActive = index == safeIndex;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: isActive ? 18 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: isActive
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.55),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildImagePlaceholder() {
+    return Container(
+      color: const Color(0xFFE2E8F0),
+      child: const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.bed_outlined, size: 52, color: Colors.grey),
+            SizedBox(height: 8),
+            Text(
+              'Chưa có hình ảnh phòng',
+              style: TextStyle(color: Colors.grey),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTitleAndLocation(RoomTypeDetail roomType) {
+    final int stars = (roomType.star ?? 0).clamp(0, 5);
+    final bool hasDiscount =
+        roomType.discount != null && roomType.discount! > 0;
+    final String? discountBadge = roomType.getDiscountString();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Cột TRÁI: Tên và Sao
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    roomType.name ?? "N/A",
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1A1A1A),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: List.generate(5, (index) {
-                      return Icon(
-                        index < (roomType.star ?? 0)
-                            ? Icons.star
-                            : Icons.star_border,
-                        color: Colors.orange,
-                        size: 18,
-                      );
-                    }),
-                  ),
-                ],
-              ),
-            ),
-
-            // Cột PHẢI: Giá hiển thị
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+        if (stars > 0 || hasDiscount)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                // 1. Hiển thị Giá Gốc (nếu có giảm giá)
-                if (hasDiscount)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
+                if (stars > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.star_rounded,
+                          color: Color(0xFFD97706),
+                          size: 15,
                         ),
-                        decoration: BoxDecoration(
-                          color: Colors.red.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          discountBadge ?? "",
+                        const SizedBox(width: 4),
+                        Text(
+                          '$stars sao',
                           style: const TextStyle(
-                            fontSize: 10,
-                            color: Colors.red,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFB45309),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        "$originalPrice ₫",
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey,
-                          decoration: TextDecoration.lineThrough, // Gạch ngang
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-
-                // 2. Hiển thị Giá Cuối (Final Price)
-                Text(
-                  "$finalPrice ₫",
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    // Nếu có giảm giá thì màu Đỏ cho nổi bật, không thì màu xanh chủ đạo
-                    color: hasDiscount
-                        ? const Color(0xFFE53935)
-                        : const Color(0xFF64BCE3),
+                if (hasDiscount && discountBadge != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFFECACA)),
+                    ),
+                    child: Text(
+                      'Ưu đãi $discountBadge',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFDC2626),
+                      ),
+                    ),
                   ),
-                ),
-                const Text(
-                  "/ đêm",
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
-                ),
               ],
             ),
-          ],
+          ),
+        Text(
+          roomType.name ?? 'Hạng phòng tiêu chuẩn',
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            color: _textPrimary,
+            height: 1.25,
+            letterSpacing: -0.3,
+          ),
         ),
-        const SizedBox(height: 12),
-        // Location
+        const SizedBox(height: 10),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(
-              Icons.location_on_rounded,
-              color: Colors.redAccent,
-              size: 18,
+            const Padding(
+              padding: EdgeInsets.only(top: 2),
+              child: Icon(
+                Icons.location_on_rounded,
+                color: _primaryColor,
+                size: 18,
+              ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 6),
             Expanded(
               child: Text(
-                roomType.localtion ?? "Unknown",
-                style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-                maxLines: 1,
+                roomType.localtion ?? 'Chưa cập nhật địa chỉ',
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: _textSecondary,
+                  height: 1.4,
+                ),
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -269,196 +483,477 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
     );
   }
 
-  // ... Các widget khác (_createImageBanner, _createBasicInfoRow, etc.) giữ nguyên như cũ ...
+  Widget _buildHighlightsStrip(RoomTypeDetail detail) {
+    final int bedrooms = detail.bedroom ?? 1;
+    final int capacity = detail.capacity ?? 2;
+    final int stars = (detail.star ?? 0).clamp(0, 5);
 
-  Widget _createImageBanner(String imageUrl) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: Image.network(
-        MediaUrlResolver.resolve(imageUrl),
-        fit: BoxFit.cover,
-        height: 250,
-        width: double.infinity,
-        errorBuilder: (context, error, stackTrace) => Container(
-          height: 250,
-          color: Colors.grey[200],
-          child: const Center(
-            child: Icon(Icons.broken_image, size: 50, color: Colors.grey),
-          ),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+      decoration: BoxDecoration(
+        color: _surfaceSoft,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            Expanded(
+              child: _buildHighlightItem(
+                icon: Icons.bed_outlined,
+                value: '$bedrooms phòng ngủ',
+                label: 'Không gian',
+              ),
+            ),
+            const VerticalDivider(width: 1, thickness: 1, color: _borderColor),
+            Expanded(
+              child: _buildHighlightItem(
+                icon: Icons.people_outline_rounded,
+                value: 'Tối đa $capacity khách',
+                label: 'Sức chứa',
+              ),
+            ),
+            const VerticalDivider(width: 1, thickness: 1, color: _borderColor),
+            Expanded(
+              child: _buildHighlightItem(
+                icon: Icons.verified_outlined,
+                value: stars > 0 ? '$stars.0 / 5' : 'Mới mở',
+                label: 'Tiêu chuẩn',
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _createBasicInfoRow({required int bedroom, required int capacity}) {
-    return Row(
+  Widget _buildHighlightItem({
+    required IconData icon,
+    required String value,
+    required String label,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        _buildInfoItem(Icons.bed_outlined, "$bedroom Phòng ngủ"),
-        const SizedBox(width: 20),
-        _buildInfoItem(Icons.people_outline, "$capacity Khách"),
-      ],
-    );
-  }
-
-  Widget _buildInfoItem(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, size: 20, color: Colors.grey[700]),
-        const SizedBox(width: 6),
+        Icon(icon, size: 20, color: _primaryColor),
+        const SizedBox(height: 6),
         Text(
-          text,
-          style: TextStyle(
-            fontSize: 14,
-            color: Colors.grey[800],
-            fontWeight: FontWeight.w500,
+          value,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: _textPrimary,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 11.5,
+            color: _textSecondary,
           ),
         ),
       ],
     );
   }
 
-  Widget _createCategory(List<AmenityEnum> amenities) {
-    if (amenities.isEmpty)
-      return const Text(
-        "Chưa cập nhật tiện ích",
-        style: TextStyle(color: Colors.grey),
-      );
-    return Wrap(
-      spacing: 10.0,
-      runSpacing: 10.0,
-      children: amenities
-          .map(
-            (item) =>
-                _buildAmenityChip(item.iconData, item.amenityName, Colors.blue),
+  Widget _buildAmenitiesSection(List<AmenityEnum> amenities) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Tiện ích phòng',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: _textPrimary,
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (amenities.isEmpty)
+          const Text(
+            'Chưa cập nhật danh sách tiện ích.',
+            style: TextStyle(color: _textSecondary, fontSize: 14),
           )
-          .toList(),
+        else
+          Column(
+            children: [
+              for (int i = 0; i < amenities.length; i += 2)
+                Padding(
+                  padding: EdgeInsets.only(
+                    bottom: i + 2 < amenities.length ? 12 : 0,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: _buildAmenityTile(amenities[i])),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: i + 1 < amenities.length
+                            ? _buildAmenityTile(amenities[i + 1])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+      ],
     );
   }
 
-  Widget _buildAmenityChip(IconData icon, String label, Color iconColor) {
+  Widget _buildAmenityTile(AmenityEnum item) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.blue.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.blue.withOpacity(0.1)),
+        color: _surfaceSoft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _borderColor),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: iconColor, size: 16),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEFF6FF),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(item.iconData, color: _primaryColor, size: 17),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              item.amenityName,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: _textPrimary,
+                height: 1.25,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildDescription(String description) {
+  Widget _buildDescriptionSection(String description) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          "Mô tả",
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          'Mô tả phòng',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: _textPrimary,
+          ),
         ),
         const SizedBox(height: 10),
         ReadMoreText(
           description,
-          textAlign: TextAlign.justify,
+          textAlign: TextAlign.left,
           trimMode: TrimMode.Line,
-          trimLines: 3,
-          colorClickableText: const Color(0xFF64BCE3),
+          trimLines: 4,
+          colorClickableText: _primaryColor,
           trimCollapsedText: ' Xem thêm',
-          trimExpandedText: ' Rút gọn',
-          style: const TextStyle(fontSize: 14, color: Colors.grey, height: 1.5),
+          trimExpandedText: ' Thu gọn',
+          moreStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: _primaryColor,
+          ),
+          lessStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: _primaryColor,
+          ),
+          style: const TextStyle(
+            fontSize: 14.5,
+            color: _textSecondary,
+            height: 1.6,
+          ),
         ),
       ],
     );
   }
+
+  Widget _buildStayPolicyCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _surfaceSoft,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Chính sách lưu trú',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: _textPrimary,
+            ),
+          ),
+          SizedBox(height: 12),
+          _PolicyRow(
+            icon: Icons.schedule_rounded,
+            title: 'Giờ nhận & trả phòng',
+            subtitle: 'Nhận phòng từ 14:00 · Trả phòng trước 12:00',
+          ),
+          SizedBox(height: 10),
+          _PolicyRow(
+            icon: Icons.event_available_rounded,
+            title: 'Hủy phòng linh hoạt',
+            subtitle: 'Hỗ trợ hoàn tiền tự động vào ví theo chính sách đơn đặt',
+          ),
+          SizedBox(height: 10),
+          _PolicyRow(
+            icon: Icons.shield_outlined,
+            title: 'Thanh toán an toàn',
+            subtitle: 'Hỗ trợ thanh toán trực tuyến qua VNPay và Ví nội bộ',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStickyBottomBar(RoomTypeDetail roomTypeDetail) {
+    final bool hasDiscount =
+        roomTypeDetail.discount != null && roomTypeDetail.discount! > 0;
+    final String originalPrice = roomTypeDetail.getOriginalPriceToString();
+    final String finalPrice = roomTypeDetail.getFinalPriceToString();
+    final String? discountBadge = roomTypeDetail.getDiscountString();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: const Border(top: BorderSide(color: _borderColor)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            offset: const Offset(0, -4),
+            blurRadius: 14,
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (hasDiscount)
+                      Row(
+                        children: [
+                          if (discountBadge != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              margin: const EdgeInsets.only(right: 6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF2F2),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                discountBadge,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFFDC2626),
+                                ),
+                              ),
+                            ),
+                          Flexible(
+                            child: Text(
+                              '$originalPrice đ',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: Colors.grey,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    const SizedBox(height: 2),
+                    RichText(
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      text: TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '$finalPrice đ',
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: _primaryColor,
+                            ),
+                          ),
+                          const TextSpan(
+                            text: ' / đêm',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: _textSecondary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              BookingButton(
+                roomTypeId: widget.roomTypeId,
+                price: roomTypeDetail.price ?? 0,
+                accommodationName:
+                    (roomTypeDetail.localtion != null &&
+                        roomTypeDetail.localtion!.trim().isNotEmpty)
+                    ? roomTypeDetail.localtion!.trim()
+                    : (roomTypeDetail.name ?? 'Chỗ nghỉ'),
+                roomTypeName: roomTypeDetail.name ?? '',
+                discountedPrice: roomTypeDetail.discount ?? 0,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-// --- CÁC COMPONENT CON ---
-class DetailHeader extends StatelessWidget {
-  const DetailHeader({Key? key}) : super(key: key);
+class _PolicyRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  const _PolicyRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GestureDetector(
-          onTap: () => context.pop(),
-          child: Container(
-            width: 45,
-            height: 45,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
-                  blurRadius: 10,
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 18, color: const Color(0xFF1E40AF)),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF0F172A),
                 ),
-              ],
-              border: Border.all(color: Colors.grey.shade200),
-            ),
-            child: const Icon(
-              Icons.arrow_back_ios_new,
-              size: 18,
-              color: Colors.black,
-            ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: Color(0xFF475569),
+                  height: 1.35,
+                ),
+              ),
+            ],
           ),
         ),
-        const Text(
-          "Chi Tiết Phòng",
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(width: 45),
       ],
     );
   }
 }
 
-class DetailPreview extends StatelessWidget {
+class _FullScreenGalleryPage extends StatefulWidget {
   final List<String> images;
-  const DetailPreview({Key? key, required this.images}) : super(key: key);
+  final int initialIndex;
+
+  const _FullScreenGalleryPage({
+    required this.images,
+    required this.initialIndex,
+  });
+
+  @override
+  State<_FullScreenGalleryPage> createState() => _FullScreenGalleryPageState();
+}
+
+class _FullScreenGalleryPageState extends State<_FullScreenGalleryPage> {
+  late final PageController _pageController;
+  late int _currentIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex;
+    _pageController = PageController(initialPage: widget.initialIndex);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          "Hình ảnh xem trước",
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        title: Text(
+          'Ảnh phòng (${_currentIndex + 1}/${widget.images.length})',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 90,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            itemCount: images.length,
-            itemBuilder: (context, index) => Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.network(
-                  MediaUrlResolver.resolve(images[index]),
-                  width: 130,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    width: 130,
-                    color: Colors.grey[200],
-                    child: const Icon(Icons.image_not_supported),
-                  ),
+        centerTitle: true,
+      ),
+      body: PageView.builder(
+        controller: _pageController,
+        itemCount: widget.images.length,
+        onPageChanged: (index) => setState(() => _currentIndex = index),
+        itemBuilder: (context, index) {
+          return InteractiveViewer(
+            minScale: 1.0,
+            maxScale: 4.0,
+            child: Center(
+              child: Image.network(
+                MediaUrlResolver.resolve(widget.images[index]),
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.broken_image_outlined,
+                  size: 64,
+                  color: Colors.white54,
                 ),
               ),
             ),
-          ),
-        ),
-      ],
+          );
+        },
+      ),
     );
   }
 }
@@ -466,13 +961,14 @@ class DetailPreview extends StatelessWidget {
 class ReviewSection extends StatefulWidget {
   final int roomTypeId;
 
-  const ReviewSection({Key? key, required this.roomTypeId}) : super(key: key);
+  const ReviewSection({super.key, required this.roomTypeId});
 
   @override
   State<ReviewSection> createState() => _ReviewSectionState();
 }
 
 class _ReviewSectionState extends State<ReviewSection> {
+  static const Color _primaryColor = Color(0xFF1E40AF);
   late Future<ApiResponse<List<ReviewSummary>>> _reviewsFuture;
   final ReviewRepository _reviewRepository = ReviewRepository(
     reviewService: ReviewService(),
@@ -481,7 +977,6 @@ class _ReviewSectionState extends State<ReviewSection> {
   @override
   void initState() {
     super.initState();
-    // Gọi API lấy 5 review đầu tiên
     _reviewsFuture = _reviewRepository.fetchReviews(
       roomType: widget.roomTypeId,
       page: 0,
@@ -498,71 +993,85 @@ class _ReviewSectionState extends State<ReviewSection> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text(
-              "Nhận xét",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              'Đánh giá từ khách lưu trú',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF0F172A),
+              ),
             ),
             TextButton(
               onPressed: () {
-                // Chuyển đến màn hình xem tất cả review
                 context.push('/reviews', extra: widget.roomTypeId);
               },
+              style: TextButton.styleFrom(
+                foregroundColor: _primaryColor,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
               child: const Text(
-                "Xem tất cả",
-                style: TextStyle(color: Color(0xFF64BCE3)),
+                'Xem tất cả',
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
           ],
         ),
+        const SizedBox(height: 6),
         FutureBuilder<ApiResponse<List<ReviewSummary>>>(
           future: _reviewsFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Padding(
                 padding: EdgeInsets.all(20),
-                child: Center(child: CircularProgressIndicator()),
-              );
-            } else if (snapshot.hasError) {
-              return Padding(
-                padding: const EdgeInsets.all(20),
-                child: Center(child: Text('Lỗi: ${snapshot.error}')),
-              );
-            } else if (snapshot.hasData && snapshot.data?.data != null) {
-              final reviews = snapshot.data!.data ?? [];
-
-              if (reviews.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Center(child: Text('Chưa có nhận xét')),
-                );
-              }
-
-              return Column(
-                children: reviews
-                    .map(
-                      (review) => _buildReviewItem(
-                        review.userFullName,
-                        review.userImage,
-                        review.rating,
-                        review.comment,
-                        _formatDate(review.createdAt),
-                      ),
-                    )
-                    .toList(),
-              );
-            } else {
-              return const Padding(
-                padding: EdgeInsets.all(20),
-                child: Center(child: Text('Không có dữ liệu')),
+                child: Center(
+                  child: CircularProgressIndicator(color: _primaryColor),
+                ),
               );
             }
+            if (snapshot.hasError) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  'Không thể tải danh sách đánh giá.',
+                  style: TextStyle(color: Color(0xFF64748B)),
+                ),
+              );
+            }
+
+            final reviews = snapshot.data?.data ?? [];
+            if (reviews.isEmpty) {
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: const Text(
+                  'Chưa có đánh giá nào cho hạng phòng này.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Color(0xFF64748B), fontSize: 13.5),
+                ),
+              );
+            }
+
+            return Column(
+              children: reviews
+                  .map(
+                    (review) => _buildReviewItem(
+                      review.userFullName,
+                      review.userImage,
+                      review.rating,
+                      review.comment,
+                      DateFormat('dd/MM/yyyy').format(review.createdAt),
+                    ),
+                  )
+                  .toList(),
+            );
           },
         ),
       ],
     );
-  }
-
-  String _formatDate(DateTime dateTime) {
-    return DateFormat('dd/MM/yyyy').format(dateTime);
   }
 
   Widget _buildReviewItem(
@@ -573,12 +1082,12 @@ class _ReviewSectionState extends State<ReviewSection> {
     String date,
   ) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 15),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: Colors.grey.shade100),
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -589,10 +1098,14 @@ class _ReviewSectionState extends State<ReviewSection> {
                 backgroundImage: avatar != null && avatar.isNotEmpty
                     ? NetworkImage(MediaUrlResolver.resolve(avatar))
                     : null,
-                radius: 20,
-                backgroundColor: Colors.grey[300],
+                radius: 19,
+                backgroundColor: const Color(0xFFE2E8F0),
                 child: avatar == null || avatar.isEmpty
-                    ? const Icon(Icons.person, color: Colors.grey)
+                    ? const Icon(
+                        Icons.person,
+                        color: Color(0xFF64748B),
+                        size: 20,
+                      )
                     : null,
               ),
               const SizedBox(width: 12),
@@ -602,37 +1115,59 @@ class _ReviewSectionState extends State<ReviewSection> {
                   children: [
                     Text(
                       name,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: Color(0xFF0F172A),
+                      ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       date,
-                      style: const TextStyle(color: Colors.grey, fontSize: 11),
+                      style: const TextStyle(
+                        color: Color(0xFF64748B),
+                        fontSize: 11.5,
+                      ),
                     ),
                   ],
                 ),
               ),
-              Row(
-                children: [
-                  const Icon(Icons.star, size: 14, color: Colors.orange),
-                  Text(
-                    "$rating",
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                      color: Colors.orange,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.star_rounded,
+                      size: 14,
+                      color: Color(0xFFD97706),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 3),
+                    Text(
+                      '$rating',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                        color: Color(0xFFB45309),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
           const SizedBox(height: 10),
           Text(
             comment,
-            style: TextStyle(
-              color: Colors.grey[800],
-              fontSize: 13,
-              height: 1.4,
+            style: const TextStyle(
+              color: Color(0xFF334155),
+              fontSize: 13.5,
+              height: 1.45,
             ),
           ),
         ],
@@ -643,32 +1178,31 @@ class _ReviewSectionState extends State<ReviewSection> {
 
 class BookingButton extends StatelessWidget {
   final int roomTypeId;
-  final double price; // Đây là giá Final
+  final double price;
   final String accommodationName;
   final String roomTypeName;
   final double discountedPrice;
 
   const BookingButton({
-    Key? key,
+    super.key,
     required this.roomTypeId,
     required this.price,
     required this.accommodationName,
     required this.roomTypeName,
     required this.discountedPrice,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: double.infinity,
-      height: 55,
+      height: 50,
       child: ElevatedButton(
         onPressed: () {
           context.push(
-            "/booking",
+            '/booking',
             extra: BookingParams(
               roomTypeId: roomTypeId,
-              originalPrice: price, // Truyền giá Final sang màn booking
+              originalPrice: price,
               accommodationName: accommodationName,
               roomTypeName: roomTypeName,
               discountedPrice: discountedPrice,
@@ -676,18 +1210,19 @@ class BookingButton extends StatelessWidget {
           );
         },
         style: ElevatedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 22),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
           ),
-          backgroundColor: const Color(0xFF64BCE3),
+          backgroundColor: const Color(0xFF1E40AF),
+          foregroundColor: Colors.white,
           elevation: 0,
         ),
         child: const Text(
-          "Đặt Phòng Ngay",
+          'Đặt phòng ngay',
           style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),

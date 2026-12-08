@@ -10,6 +10,7 @@ import 'package:hotel_booking_app/data/repositories/room_type_repository.dart';
 import 'package:hotel_booking_app/data/service/location_service.dart';
 import 'package:hotel_booking_app/data/service/room_type_service.dart';
 import 'package:intl/intl.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 
 class FilterHotelScreen extends StatefulWidget {
   const FilterHotelScreen({super.key});
@@ -239,7 +240,7 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF64BCE3),
+              primary: AppColors.primary,
               onPrimary: Colors.white,
               onSurface: Colors.black,
             ),
@@ -297,7 +298,7 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
                   const SizedBox(height: 30),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF64BCE3),
+                      backgroundColor: AppColors.primary,
                       minimumSize: const Size(double.infinity, 55),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(15),
@@ -356,7 +357,7 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
                 onPressed: () => onChange(value + 1),
                 icon: const Icon(
                   Icons.add_circle_outline,
-                  color: Color(0xFF64BCE3),
+                  color: AppColors.primary,
                 ),
               ),
             ],
@@ -545,7 +546,7 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
 
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF64BCE3),
+              backgroundColor: AppColors.primary,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(15),
               ),
@@ -746,7 +747,7 @@ class _FilterHotelScreenState extends State<FilterHotelScreen> {
                               style: TextStyle(
                                 color: hasDiscount
                                     ? Colors.redAccent
-                                    : const Color(0xFF64BCE3),
+                                    : AppColors.primary,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 17,
                               ),

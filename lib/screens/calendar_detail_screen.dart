@@ -444,7 +444,7 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
                         Expanded(
                           child: _buildInfoTile(
                             Icons.login_rounded,
-                            "Check-in",
+                            "Nhận phòng",
                             DateFormat('dd/MM/yyyy').format(
                               booking.checkInAt,
                             ), // Đã bỏ ! vì trong model thường nullable, nhưng logic hiển thị cần đảm bảo
@@ -453,7 +453,7 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
                         Expanded(
                           child: _buildInfoTile(
                             Icons.logout_rounded,
-                            "Check-out",
+                            "Trả phòng",
                             DateFormat('dd/MM/yyyy').format(booking.checkOutAt),
                           ),
                         ),

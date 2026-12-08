@@ -14,6 +14,7 @@ import 'package:hotel_booking_app/data/service/location_servider.dart';
 
 import '../data/model/accommodation/accommodation_summary.dart';
 import '../data/model/api_response.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -42,7 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int? locationId;
 
   final List<Map<String, dynamic>> types = [
-    {"icon": Icons.hotel_outlined, "label": "Hotel", "id": 1, "json": "HOTEL"},
+    {"icon": Icons.hotel_outlined, "label": "Khách sạn", "id": 1, "json": "HOTEL"},
     {
       "icon": Icons.house_outlined,
       "label": "Homestay",
@@ -51,14 +52,14 @@ class _HomeScreenState extends State<HomeScreen> {
     },
     {
       "icon": Icons.apartment_outlined,
-      "label": "Apartment",
+      "label": "Căn hộ",
       "id": 3,
       "json": "APARTMENT",
     },
-    {"icon": Icons.hotel, "label": "Hostel", "id": 4, "json": "HOSTEL"},
+    {"icon": Icons.hotel, "label": "Nhà nghỉ", "id": 4, "json": "HOSTEL"},
     {
       "icon": Icons.beach_access_outlined,
-      "label": "Resort",
+      "label": "Khu nghỉ dưỡng",
       "id": 5,
       "json": "RESORT",
     },
@@ -285,7 +286,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         const Icon(
                           Icons.location_on,
-                          color: Color(0xFF64BCE3),
+                          color: AppColors.primary,
                           size: 20,
                         ),
                         const SizedBox(width: 4),
@@ -365,12 +366,12 @@ class _HomeScreenState extends State<HomeScreen> {
               curve: Curves.easeOut,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFF64BCE3) : Colors.white,
+                color: isSelected ? AppColors.primary : Colors.white,
                 borderRadius: BorderRadius.circular(15),
                 boxShadow: isSelected
                     ? [
                         BoxShadow(
-                          color: const Color(0xFF64BCE3).withOpacity(0.4),
+                          color: AppColors.primary.withOpacity(0.4),
                           blurRadius: 8,
                           offset: const Offset(0, 4),
                         ),
@@ -425,7 +426,7 @@ class _HomeScreenState extends State<HomeScreen> {
               "Tìm phòng",
               style: TextStyle(
                 fontSize: 14,
-                color: Color(0xFF64BCE3),
+                color: AppColors.primary,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -744,7 +745,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             style: TextStyle(
                               color: item.hasDiscount
                                   ? Colors.redAccent
-                                  : const Color(0xFF64BCE3),
+                                  : AppColors.primary,
                               fontWeight: FontWeight.bold,
                               fontSize: 18,
                             ),
@@ -870,7 +871,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    item.address ?? "No Address",
+                    item.address ?? "Chưa cập nhật địa chỉ",
                     style: TextStyle(fontSize: 12, color: Colors.grey[500]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -898,7 +899,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: TextStyle(
                                 color: item.hasDiscount
                                     ? Colors.redAccent
-                                    : const Color(0xFF64BCE3),
+                                    : AppColors.primary,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
                               ),

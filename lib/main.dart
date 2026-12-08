@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hotel_booking_app/app_router.dart';
 import 'package:hotel_booking_app/app_state.dart';
 import 'package:hotel_booking_app/core/di/service_locator.dart';
+import 'package:hotel_booking_app/core/theme/app_theme.dart';
 import 'package:provider/provider.dart' as legacy_provider;
 
 void main() async {
@@ -46,15 +47,9 @@ class MyApp extends StatelessWidget {
             ? getIt<AppRouter>()
             : AppRouter(appState: AppState.instance));
     return MaterialApp.router(
-      title: 'Hotel Booking',
+      title: 'Đặt Phòng Khách Sạn',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF64BCE3),
-          primary: const Color(0xFF64BCE3),
-        ),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.lightTheme,
       routerConfig: resolvedRouter.router,
     );
   }

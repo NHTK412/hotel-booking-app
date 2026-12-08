@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hotel_booking_app/app_router.dart'; // Đảm bảo import BookingParams
 import 'package:intl/intl.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 
 class BookingScreen extends StatefulWidget {
   final BookingParams bookingParams;
@@ -253,7 +254,7 @@ class _BookingScreenState extends State<BookingScreen> {
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF64BCE3),
+                    color: AppColors.primary,
                   ),
                 ),
               ],
@@ -266,7 +267,7 @@ class _BookingScreenState extends State<BookingScreen> {
               onPressed: _handleBooking,
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(double.infinity, 55),
-                backgroundColor: const Color(0xFF64BCE3),
+                backgroundColor: AppColors.primary,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
                 ),
@@ -351,7 +352,7 @@ class _BookingScreenState extends State<BookingScreen> {
           decoration: InputDecoration(
             prefixIcon: const Icon(
               Icons.calendar_today,
-              color: Color(0xFF64BCE3),
+              color: AppColors.primary,
               size: 18,
             ),
             filled: true,
@@ -387,7 +388,7 @@ class _BookingScreenState extends State<BookingScreen> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF64BCE3), // Màu header datepicker
+              primary: AppColors.primary, // Màu header datepicker
               onPrimary: Colors.white,
               onSurface: Colors.black,
             ),
@@ -443,7 +444,7 @@ class _BookingScreenState extends State<BookingScreen> {
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
-            prefixIcon: Icon(icon, color: const Color(0xFF64BCE3), size: 20),
+            prefixIcon: Icon(icon, color: AppColors.primary, size: 20),
             filled: true,
             fillColor: const Color(0xFFF1F5F9),
             border: OutlineInputBorder(

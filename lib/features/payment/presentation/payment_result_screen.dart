@@ -123,7 +123,7 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
                   if (_qrToken != null && _qrToken!.isNotEmpty) ...[
                     const SizedBox(height: 20),
                     const Text(
-                      'Mã QR Check-in Offline (HMAC-SHA256 · Hiệu lực 24h)',
+                      'Mã QR nhận phòng ngoại tuyến (Hiệu lực 24 giờ)',
                       style: TextStyle(fontWeight: FontWeight.w600),
                       textAlign: TextAlign.center,
                     ),

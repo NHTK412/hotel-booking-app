@@ -14,6 +14,7 @@ import 'package:hotel_booking_app/features/payment/presentation/payment_result_s
 import 'package:hotel_booking_app/features/wallet/data/wallet_repository.dart';
 import 'package:hotel_booking_app/screens/web_view_screen.dart';
 import 'package:intl/intl.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 
 class PaymentScreen extends StatefulWidget {
   final BookingParams bookingParams;
@@ -100,7 +101,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             Container(
               color: Colors.black.withOpacity(0.3),
               child: const Center(
-                child: CircularProgressIndicator(color: Color(0xFF64BCE3)),
+                child: CircularProgressIndicator(color: AppColors.primary),
               ),
             ),
         ],
@@ -150,7 +151,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           Container(
             padding: const EdgeInsets.all(15),
             decoration: const BoxDecoration(
-              color: Color(0xFF64BCE3),
+              color: AppColors.primary,
               borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
             ),
             child: Row(
@@ -189,7 +190,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     const SizedBox(width: 20),
                     _miniIconDetail(
                       Icons.calendar_month,
-                      "Check-in: ${widget.bookingParams.checkInTime}",
+                      "Nhận phòng: ${widget.bookingParams.checkInTime}",
                     ),
                   ],
                 ),
@@ -284,7 +285,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               borderRadius: BorderRadius.circular(15),
               border: Border.all(
                 color: _selectedProvider == 'VNPAY'
-                    ? const Color(0xFF64BCE3)
+                    ? AppColors.primary
                     : const Color(0xFFE0E0E0),
                 width: 1.5,
               ),
@@ -325,7 +326,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   _selectedProvider == 'VNPAY'
                       ? Icons.check_circle
                       : Icons.radio_button_unchecked,
-                  color: const Color(0xFF64BCE3),
+                  color: AppColors.primary,
                 ),
               ],
             ),
@@ -458,7 +459,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF64BCE3),
+                      color: AppColors.primary,
                     ),
                   ),
                 ],
@@ -475,7 +476,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       ? null
                       : () => _handlePayment(finalPrice),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF64BCE3),
+                    backgroundColor: AppColors.primary,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),

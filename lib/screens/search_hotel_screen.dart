@@ -7,6 +7,7 @@ import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/repositories/accommodation_repository.dart';
 import 'package:hotel_booking_app/data/service/accommodation_service.dart';
 import 'package:hotel_booking_app/screens/hotel_list_screen.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 
 class SearchHotelScreen extends StatefulWidget {
   const SearchHotelScreen({super.key});
@@ -458,7 +459,7 @@ class _SearchHotelScreenState extends State<SearchHotelScreen> {
                                     // Đổi màu đỏ nếu đang giảm giá cho nổi bật
                                     color: accommodation.hasDiscount
                                         ? Colors.redAccent
-                                        : const Color(0xFF64BCE3),
+                                        : AppColors.primary,
                                   ),
                                 ),
                                 TextSpan(

@@ -11,6 +11,7 @@ import 'package:hotel_booking_app/core/network/app_client.dart';
 import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -25,7 +26,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final ImagePicker _picker = ImagePicker();
 
   // Màu chủ đạo
-  final Color colorTheme = const Color(0xFF64BCE3);
+  final Color colorTheme = AppColors.primary;
   final Color colorBackground = const Color(0xFFF5F7FA); // Màu nền xám nhạt
 
   // Mapping giữa enum value và display name
@@ -366,7 +367,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   decoration: BoxDecoration(
                     color: const Color(0xFFEAF5FC),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFF64BCE3)),
+                    border: Border.all(color: AppColors.primary),
                   ),
                   child: const Row(
                     children: [

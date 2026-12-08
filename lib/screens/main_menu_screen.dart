@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 
 class MainMenuScreen extends StatelessWidget {
-  final Widget child; // Đây là trang nội dung được GoRouter truyền vào
+  final Widget child;
 
   const MainMenuScreen({super.key, required this.child});
 
-  // Hàm tiện ích để xácq định index dựa trên path hiện tại
   int _calculateSelectedIndex(BuildContext context) {
     final String location = GoRouterState.of(context).uri.path;
     if (location == '/home') return 0;
@@ -36,7 +36,7 @@ class MainMenuScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: child, // Hiển thị nội dung trang con ở đây
+      body: child,
       bottomNavigationBar: BottomCustom(
         selectedIndex: _calculateSelectedIndex(context),
         onItemTapped: (index) => _onItemTapped(index, context),
@@ -47,10 +47,8 @@ class MainMenuScreen extends StatelessWidget {
 
 class BottomCustom extends StatelessWidget {
   final int selectedIndex;
+  final ValueChanged<int> onItemTapped;
 
-  final Function(int) onItemTapped;
-
-  // const BottomCustom({super.key, required this.selectedIndex, required this.onItemTapped});
   const BottomCustom({
     super.key,
     required this.selectedIndex,
@@ -59,87 +57,103 @@ class BottomCustom extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = [
-      {'icon': Icons.home, 'label': 'Home'},
-      {'icon': Icons.calendar_today, 'label': 'Calendar'},
-      // {'icon': Icons.card_giftcard, 'label': 'Gifts'},
-      {'icon': Icons.favorite, 'label': 'Favorites'},
-      {'icon': Icons.person, 'label': 'Profile'},
+    const items = [
+      (
+        icon: Icons.home_outlined,
+        activeIcon: Icons.home_rounded,
+        label: 'Trang chủ',
+      ),
+      (
+        icon: Icons.calendar_today_outlined,
+        activeIcon: Icons.calendar_today_rounded,
+        label: 'Lịch đặt',
+      ),
+      (
+        icon: Icons.favorite_border_rounded,
+        activeIcon: Icons.favorite_rounded,
+        label: 'Yêu thích',
+      ),
+      (
+        icon: Icons.person_outline_rounded,
+        activeIcon: Icons.person_rounded,
+        label: 'Tài khoản',
+      ),
     ];
-
-    // final selectedIndex = 0;
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
+        border: const Border(top: BorderSide(color: AppColors.border)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black12,
-            blurRadius: 10,
-            offset: Offset(0, -1),
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, -2),
           ),
         ],
       ),
-      padding: EdgeInsets.symmetric(vertical: 20, horizontal: 20),
       child: SafeArea(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          // children: [
-          children: List.generate(items.length, (index) {
-            final item = items[index];
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: List.generate(items.length, (index) {
+              final item = items[index];
+              final isSelected = selectedIndex == index;
 
-            return GestureDetector(
-              onTap: () => onItemTapped(index),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeInOut,
-                padding: const EdgeInsets.symmetric(
-                  vertical: 8,
-                  horizontal: 12,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  color: selectedIndex == index
-                      ? const Color(0xFFFAF6FD)
-                      : Colors.transparent,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      transitionBuilder: (child, animation) =>
-                          ScaleTransition(scale: animation, child: child),
-                      child: Icon(
-                        item['icon'] as IconData,
-                        key: ValueKey(selectedIndex == index),
-                        color: selectedIndex == index
-                            ? const Color(0xFFF64BCE3)
-                            : Colors.grey,
-                      ),
+              return Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: () => onItemTapped(index),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    padding: EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: isSelected ? 16 : 12,
                     ),
-
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeInOut,
-                      child: selectedIndex == index
-                          ? Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Text(
-                                item['label'] as String,
-                                style: const TextStyle(
-                                  color: Color(0xFFF64BCE3),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      color: isSelected
+                          ? AppColors.primarySoft
+                          : Colors.transparent,
                     ),
-                  ],
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isSelected ? item.activeIcon : item.icon,
+                          size: 22,
+                          color: isSelected
+                              ? AppColors.primary
+                              : AppColors.textMuted,
+                        ),
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          child: isSelected
+                              ? Padding(
+                                  padding: const EdgeInsets.only(left: 7),
+                                  child: Text(
+                                    item.label,
+                                    style: const TextStyle(
+                                      color: AppColors.primary,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            );
-          }),
+              );
+            }),
+          ),
         ),
       ),
     );

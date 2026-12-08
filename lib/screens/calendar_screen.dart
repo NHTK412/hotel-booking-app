@@ -317,7 +317,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  "Phone: ${booking.customerPhone}",
+                  "SĐT: ${booking.customerPhone}",
                   style: TextStyle(color: Colors.grey[600], fontSize: 13),
                 ),
               ],
