@@ -106,6 +106,7 @@ class _WebViewScreenState extends State<WebViewScreen> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
         title: const Text('Thanh toán VNPay'),
         centerTitle: true,
@@ -119,26 +120,28 @@ class _WebViewScreenState extends State<WebViewScreen> {
           },
           icon: const Icon(Icons.arrow_back_ios_new),
         ),
-        bottom: _loadingProgress < 100
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(2),
-                child: LinearProgressIndicator(
-                  value: _loadingProgress / 100.0,
-                  minHeight: 2,
-                ),
-              )
-            : const PreferredSize(
-                preferredSize: Size.fromHeight(1),
-                child: Divider(height: 1, thickness: 1, color: Color(0xFFE5E7EB)),
-              ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: Color(0xFFE5E7EB)),
+        ),
       ),
       body: SafeArea(
         top: false,
         bottom: true,
-        child: MediaQuery.removePadding(
-          context: context,
-          removeTop: true,
-          child: WebViewWidget(controller: controller),
+        child: Stack(
+          children: [
+            WebViewWidget(controller: controller),
+            if (_loadingProgress < 100)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: LinearProgressIndicator(
+                  value: _loadingProgress > 0 ? _loadingProgress / 100.0 : null,
+                  minHeight: 2,
+                ),
+              ),
+          ],
         ),
       ),
     );

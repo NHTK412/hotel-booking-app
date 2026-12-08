@@ -856,6 +856,7 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
                       Row(
                         children: [
                           Expanded(
+                            flex: 4,
                             child: SizedBox(
                               height: 50,
                               child: OutlinedButton.icon(
@@ -867,8 +868,16 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
                                   Icons.close_rounded,
                                   size: 18,
                                 ),
-                                label: const Text('Hủy phòng'),
+                                label: const Text(
+                                  'Hủy phòng',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                                 style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
                                   foregroundColor: AppColors.danger,
                                   side: const BorderSide(
                                     color: AppColors.dangerBorder,
@@ -878,9 +887,9 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
                           Expanded(
-                            flex: 2,
+                            flex: 6,
                             child: SizedBox(
                               height: 50,
                               child: ElevatedButton.icon(
@@ -889,7 +898,17 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
                                   Icons.payment_rounded,
                                   size: 18,
                                 ),
-                                label: const Text('Thanh toán ngay'),
+                                label: const Text(
+                                  'Thanh toán ngay',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
