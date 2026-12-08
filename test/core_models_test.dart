@@ -3,6 +3,8 @@ import 'package:hotel_booking_app/core/models/booking_status_enum.dart';
 import 'package:hotel_booking_app/core/models/json_parsers.dart';
 import 'package:hotel_booking_app/core/models/payment_status_enum.dart';
 import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
+import 'package:hotel_booking_app/data/model/payment/create_payment_order_request.dart';
+import 'package:hotel_booking_app/data/model/payment/payment_order_response.dart';
 
 void main() {
   group('Null-safe Core Models & Enums (HBV2-26)', () {
@@ -50,6 +52,29 @@ void main() {
       expect(MediaUrlResolver.resolve(null), '');
       expect(MediaUrlResolver.isSuccessStatusCode(201), isTrue);
       expect(MediaUrlResolver.isSuccessStatusCode(404), isFalse);
+    });
+
+    test('VNPay CreatePaymentOrderRequest and PaymentOrderResponse parse cleanly (HBV2-44)', () {
+      final req = CreatePaymentOrderRequest(
+        bookingId: 101,
+        description: 'Thanh toan don dat phong #101',
+      );
+      final reqJson = req.toJson();
+      expect(reqJson['bookingId'], 101);
+      expect(reqJson['provider'], 'VNPAY');
+
+      final res = PaymentOrderResponse.fromJson({
+        'payment_url': 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=abc',
+        'order_url': 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=abc',
+        'order_token': '261208_abc_101',
+        'return_message': 'Tạo URL thanh toán VNPay thành công',
+        'provider': 'VNPAY',
+        'return_code': 1,
+      });
+      expect(res.paymentUrl, contains('sandbox.vnpayment.vn'));
+      expect(res.provider, 'VNPAY');
+      expect(res.orderToken, '261208_abc_101');
+      expect(res.returnCode, 1);
     });
   });
 }

@@ -151,7 +151,7 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
-                  const Text('Hệ thống sẽ tự động cập nhật khi nhận được xác nhận từ ZaloPay.'),
+                  const Text('Hệ thống sẽ tự động cập nhật khi nhận được xác nhận từ VNPay.'),
                 ],
                 const SizedBox(height: 24),
                 FilledButton(

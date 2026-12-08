@@ -4,12 +4,12 @@ import 'package:hotel_booking_app/app_router.dart'; // Chứa BookingParams
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/booking/booking_detail.dart';
 import 'package:hotel_booking_app/data/model/booking/booking_request.dart';
-import 'package:hotel_booking_app/data/model/zalopay/zalopay_request.dart';
-import 'package:hotel_booking_app/data/model/zalopay/zalopay_response.dart';
+import 'package:hotel_booking_app/data/model/payment/create_payment_order_request.dart';
+import 'package:hotel_booking_app/data/model/payment/payment_order_response.dart';
 import 'package:hotel_booking_app/data/repositories/booking_repostiory.dart';
-import 'package:hotel_booking_app/data/repositories/zalopay_repository.dart';
+import 'package:hotel_booking_app/data/repositories/payment_repository.dart';
 import 'package:hotel_booking_app/data/service/booking_service.dart';
-import 'package:hotel_booking_app/data/service/zalopay_service.dart';
+import 'package:hotel_booking_app/data/service/payment_service.dart';
 import 'package:hotel_booking_app/screens/web_view_screen.dart';
 import 'package:intl/intl.dart';
 
@@ -259,19 +259,36 @@ class _PaymentScreenState extends State<PaymentScreen> {
       ),
       child: Row(
         children: [
-          Image.network(
-            "https://cdn.moveek.com/bundles/ornweb/partners/zalopay-icon.png",
-            width: 40,
-            height: 40,
-            errorBuilder: (context, error, stackTrace) =>
-                const Icon(Icons.payment, size: 40, color: Colors.blue),
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF5FC),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.qr_code_2_rounded,
+              size: 28,
+              color: Color(0xFF005BAA),
+            ),
           ),
           const SizedBox(width: 15),
-          const Text(
-            "ZaloPay",
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "VNPay",
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  "Thẻ ATM nội địa, QR Ngân hàng & Ví VNPay",
+                  style: TextStyle(fontSize: 12, color: Colors.black54),
+                ),
+              ],
+            ),
           ),
-          const Spacer(),
           const Icon(Icons.check_circle, color: Color(0xFF64BCE3)),
         ],
       ),
@@ -410,31 +427,38 @@ class _PaymentScreenState extends State<PaymentScreen> {
       ).createBooking(bookingRequest);
 
       if (result.code == 200 && result.data != null) {
-        print("Booking Created ID: ${result.data!.bookingId}");
+        final int bookingId = result.data!.bookingId;
 
-        // B3: Gọi API Tạo Payment ZaloPay
-        final ZalopayRequest zalopayRequest = ZalopayRequest(
-          bookingId: result.data!.bookingId,
-          // description: "Thanh toán đơn hàng #${result.data!.bookingId}",
-          description: "Thanh toan don hang",
-        );
+        // B3: Gọi API Tạo giao dịch thanh toán VNPay
+        final CreatePaymentOrderRequest paymentRequest =
+            CreatePaymentOrderRequest(
+              bookingId: bookingId,
+              description: "Thanh toan don dat phong #$bookingId",
+              provider: 'VNPAY',
+            );
 
-        ApiResponse<ZalopayResponse> zalopayResult = await ZalopayRepository(
-          zalopayService: ZalopayService(),
-        ).createZalopayPayment(zalopayRequest);
+        ApiResponse<PaymentOrderResponse> paymentResult =
+            await PaymentRepository(
+              paymentService: PaymentService(),
+            ).createPaymentOrder(paymentRequest);
 
-        if (zalopayResult.code == 200 && zalopayResult.data != null) {
-          final zalopayUrl = zalopayResult.data!.orderUrl; // URL thanh toán
+        if (paymentResult.code == 200 &&
+            paymentResult.data != null &&
+            paymentResult.data!.paymentUrl.isNotEmpty) {
+          final paymentUrl = paymentResult.data!.paymentUrl;
 
           if (mounted) {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (context) => WebViewScreen(url: zalopayUrl),
+                builder: (context) =>
+                    WebViewScreen(url: paymentUrl, bookingId: bookingId),
               ),
             );
           }
         } else {
-          _showErrorDialog("Lỗi tạo cổng thanh toán: ${zalopayResult.message}");
+          _showErrorDialog(
+            "Lỗi tạo cổng thanh toán VNPay: ${paymentResult.message}",
+          );
         }
       } else {
         // _showErrorDialog("Lỗi đặt phòng: ${result.message}");

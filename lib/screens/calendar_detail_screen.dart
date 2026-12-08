@@ -5,14 +5,14 @@ import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/booking/booking_detail.dart';
 // import 'package:hotel_booking_app/data/model/booking/booking_detail.dart'; // Có thể không cần nếu dùng Summary cho list
 import 'package:hotel_booking_app/data/model/booking/booking_summary.dart';
-import 'package:hotel_booking_app/data/model/zalopay/zalopay_request.dart';
-import 'package:hotel_booking_app/data/model/zalopay/zalopay_response.dart';
+import 'package:hotel_booking_app/data/model/payment/create_payment_order_request.dart';
+import 'package:hotel_booking_app/data/model/payment/payment_order_response.dart';
 import 'package:hotel_booking_app/data/repositories/booking_repostiory.dart';
 import 'package:hotel_booking_app/data/repositories/review_repository.dart';
-import 'package:hotel_booking_app/data/repositories/zalopay_repository.dart';
+import 'package:hotel_booking_app/data/repositories/payment_repository.dart';
 import 'package:hotel_booking_app/data/service/booking_service.dart';
 import 'package:hotel_booking_app/data/service/review_service.dart';
-import 'package:hotel_booking_app/data/service/zalopay_service.dart';
+import 'package:hotel_booking_app/data/service/payment_service.dart';
 import 'package:hotel_booking_app/screens/map_screen.dart';
 import 'package:hotel_booking_app/screens/web_view_screen.dart';
 import 'package:intl/intl.dart';
@@ -251,19 +251,24 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
     String? errorMessage;
 
     try {
-      final ZalopayRequest zalopayRequest = ZalopayRequest(
-        bookingId: bookingDetail.bookingId,
-        description: "Thanh toan don hang",
-      );
+      final CreatePaymentOrderRequest paymentRequest =
+          CreatePaymentOrderRequest(
+            bookingId: bookingDetail.bookingId,
+            description: "Thanh toan don dat phong #${bookingDetail.bookingId}",
+            provider: 'VNPAY',
+          );
 
-      ApiResponse<ZalopayResponse> zalopayResult = await ZalopayRepository(
-        zalopayService: ZalopayService(),
-      ).createZalopayPayment(zalopayRequest);
+      ApiResponse<PaymentOrderResponse> paymentResult = await PaymentRepository(
+        paymentService: PaymentService(),
+      ).createPaymentOrder(paymentRequest);
 
-      if (zalopayResult.code == 200 && zalopayResult.data != null) {
-        redirectUrl = zalopayResult.data!.orderUrl;
+      if (paymentResult.code == 200 &&
+          paymentResult.data != null &&
+          paymentResult.data!.paymentUrl.isNotEmpty) {
+        redirectUrl = paymentResult.data!.paymentUrl;
       } else {
-        errorMessage = "Lỗi tạo cổng thanh toán: ${zalopayResult.message}";
+        errorMessage =
+            "Lỗi tạo cổng thanh toán VNPay: ${paymentResult.message}";
       }
     } catch (e) {
       errorMessage = "Đã xảy ra lỗi: $e";
@@ -276,7 +281,10 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
     if (redirectUrl != null) {
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (context) => WebViewScreen(url: redirectUrl!),
+          builder: (context) => WebViewScreen(
+            url: redirectUrl!,
+            bookingId: bookingDetail.bookingId,
+          ),
         ),
       );
     } else if (errorMessage != null) {
