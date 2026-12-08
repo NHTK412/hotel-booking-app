@@ -4,6 +4,7 @@ import 'package:hotel_booking_app/features/auth/presentation/splash_screen.dart'
 import 'package:hotel_booking_app/features/notification/presentation/notification_center_screen.dart';
 import 'package:hotel_booking_app/features/payment/presentation/payment_result_screen.dart';
 import 'package:hotel_booking_app/features/wallet/presentation/wallet_screen.dart';
+import 'package:hotel_booking_app/features/voucher/presentation/voucher_wallet_screen.dart';
 import 'package:hotel_booking_app/screens/booking_screen.dart';
 import 'package:hotel_booking_app/screens/calendar_detail_screen.dart';
 import 'package:hotel_booking_app/screens/calendar_screen.dart';
@@ -28,6 +29,7 @@ import 'package:hotel_booking_app/screens/search_hotel_screen.dart';
 
 class AppRouter {
   final AppState appState;
+  BookingParams? _lastBookingParams;
 
   AppRouter({required this.appState});
 
@@ -133,8 +135,16 @@ class AppRouter {
       GoRoute(
         path: "/payment",
         builder: (context, state) {
-          // return PaymentScreen();
-          final BookingParams params = state.extra as BookingParams;
+          final BookingParams? incoming = state.extra is BookingParams
+              ? state.extra as BookingParams
+              : null;
+          if (incoming != null) {
+            _lastBookingParams = incoming;
+          }
+          final BookingParams? params = incoming ?? _lastBookingParams;
+          if (params == null) {
+            return const HomeScreen();
+          }
           return PaymentScreen(bookingParams: params);
         },
       ),
@@ -147,6 +157,10 @@ class AppRouter {
         builder: (context, state) => const WalletScreen(),
       ),
       GoRoute(
+        path: "/voucher-wallet",
+        builder: (context, state) => const VoucherWalletScreen(),
+      ),
+      GoRoute(
         path: "/payment-result/:bookingId",
         builder: (context, state) {
           final int bookingId = int.tryParse(state.pathParameters['bookingId'] ?? '') ?? 0;
@@ -156,16 +170,17 @@ class AppRouter {
       GoRoute(
         path: "/booking",
         builder: (context, state) {
-          // return BookingScreen();
-          // final BookingParams params = BookingParams.fromState(state);
-          final BookingParams params = state.extra as BookingParams;
-          return BookingScreen(
-            // roomTypeId: params.roomTypeId,
-            // originalPrice: params.originalPrice,
-            // accommodationName: params.accommodationName,
-            // roomTypeName: params.roomTypeName,
-            bookingParams: params,
-          );
+          final BookingParams? incoming = state.extra is BookingParams
+              ? state.extra as BookingParams
+              : null;
+          if (incoming != null) {
+            _lastBookingParams = incoming;
+          }
+          final BookingParams? params = incoming ?? _lastBookingParams;
+          if (params == null) {
+            return const HomeScreen();
+          }
+          return BookingScreen(bookingParams: params);
         },
       ),
 
@@ -253,6 +268,7 @@ class AppRouter {
 
 class BookingParams {
   final int roomTypeId;
+  final int? accommodationId;
   final double originalPrice;
   final double discountedPrice;
   final String accommodationName;
@@ -267,6 +283,7 @@ class BookingParams {
 
   BookingParams({
     required this.roomTypeId,
+    this.accommodationId,
     required this.originalPrice,
     required this.accommodationName,
     required this.discountedPrice,
@@ -292,6 +309,7 @@ class BookingParams {
   }) {
     return BookingParams(
       roomTypeId: roomTypeId,
+      accommodationId: accommodationId,
       originalPrice: originalPrice,
       accommodationName: accommodationName,
       roomTypeName: roomTypeName,
@@ -315,6 +333,7 @@ class BookingParams {
 
     return BookingParams(
       roomTypeId: int.tryParse(qp['roomTypeId'] ?? '') ?? 0,
+      accommodationId: int.tryParse(qp['accommodationId'] ?? ''),
       originalPrice: double.tryParse(qp['originalPrice'] ?? '') ?? 0.0,
       accommodationName: qp['accommodationName'] ?? '',
       roomTypeName: qp['roomTypeName'] ?? '',

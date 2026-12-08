@@ -907,6 +907,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
               const SizedBox(width: 14),
               BookingButton(
                 roomTypeId: widget.roomTypeId,
+                accommodationId: roomTypeDetail.accommodationId,
                 price: roomTypeDetail.price ?? 0,
                 accommodationName:
                     (roomTypeDetail.localtion != null &&
@@ -1264,6 +1265,7 @@ class _ReviewSectionState extends State<ReviewSection> {
 
 class BookingButton extends StatelessWidget {
   final int roomTypeId;
+  final int? accommodationId;
   final double price;
   final String accommodationName;
   final String roomTypeName;
@@ -1272,6 +1274,7 @@ class BookingButton extends StatelessWidget {
   const BookingButton({
     super.key,
     required this.roomTypeId,
+    this.accommodationId,
     required this.price,
     required this.accommodationName,
     required this.roomTypeName,
@@ -1288,6 +1291,7 @@ class BookingButton extends StatelessWidget {
             '/booking',
             extra: BookingParams(
               roomTypeId: roomTypeId,
+              accommodationId: accommodationId,
               originalPrice: price,
               accommodationName: accommodationName,
               roomTypeName: roomTypeName,

@@ -12,6 +12,7 @@ import 'package:hotel_booking_app/data/repositories/payment_repository.dart';
 import 'package:hotel_booking_app/data/service/booking_service.dart';
 import 'package:hotel_booking_app/data/service/payment_service.dart';
 import 'package:hotel_booking_app/features/payment/presentation/payment_result_screen.dart';
+import 'package:hotel_booking_app/features/voucher/presentation/voucher_input_widget.dart';
 import 'package:hotel_booking_app/features/wallet/data/wallet_repository.dart';
 import 'package:hotel_booking_app/screens/web_view_screen.dart';
 import 'package:intl/intl.dart';
@@ -29,6 +30,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   bool _isLoading = false;
   String _selectedProvider = 'VNPAY';
   double _walletBalance = 0;
+  VoucherApplyResult? _appliedVoucher;
 
   @override
   void initState() {
@@ -64,7 +66,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final double totalOriginal = pricePerNight * nights;
     final double discountPercent = widget.bookingParams.discountedPrice;
     final double totalDiscountAmount = totalOriginal * (discountPercent / 100);
-    final double finalTotalPrice = totalOriginal - totalDiscountAmount;
+    final double subtotalBeforeVoucher =
+        (totalOriginal - totalDiscountAmount).clamp(0, double.infinity);
+    final double voucherDiscount = _appliedVoucher?.discountAmount ?? 0;
+    final double finalTotalPrice =
+        (subtotalBeforeVoucher - voucherDiscount).clamp(0, double.infinity);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -85,6 +91,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 _buildOrderDetailCard(nights),
                 const SizedBox(height: 16),
                 _buildCustomerInfoCard(),
+                const SizedBox(height: 16),
+                VoucherInputWidget(
+                  accommodationId: widget.bookingParams.accommodationId,
+                  orderAmount: subtotalBeforeVoucher,
+                  appliedVoucher: _appliedVoucher,
+                  onApplied: (result) {
+                    setState(() {
+                      _appliedVoucher = result;
+                    });
+                  },
+                ),
                 const SizedBox(height: 16),
                 const Text(
                   'Phương thức thanh toán',
@@ -111,6 +128,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
       bottomNavigationBar: _buildBottomBar(
         totalOriginal: totalOriginal,
         totalDiscount: totalDiscountAmount,
+        voucherCode: _appliedVoucher?.code,
+        voucherDiscount: voucherDiscount,
         finalPrice: finalTotalPrice,
       ),
     );
@@ -382,6 +401,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Widget _buildBottomBar({
     required double totalOriginal,
     required double totalDiscount,
+    String? voucherCode,
+    double voucherDiscount = 0,
     required double finalPrice,
   }) {
     final formatter = NumberFormat('#,###');
@@ -410,6 +431,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 _buildPriceDetailRow(
                   'Giảm giá ưu đãi',
                   totalDiscount,
+                  isDiscount: true,
+                ),
+              ],
+              if (voucherDiscount > 0 && voucherCode != null) ...[
+                const SizedBox(height: 6),
+                _buildPriceDetailRow(
+                  'Mã giảm giá ($voucherCode)',
+                  voucherDiscount,
                   isDiscount: true,
                 ),
               ],
@@ -480,6 +509,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         customerEmail: widget.bookingParams.customerEmail!,
         checkInDate: widget.bookingParams.checkInDate!,
         checkOutDate: widget.bookingParams.checkOutDate!,
+        voucherCode: _appliedVoucher?.code,
       );
 
       final ApiResponse<BookingDetail> result = await BookingRepository(

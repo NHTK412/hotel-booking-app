@@ -36,6 +36,11 @@ class _HomeScreenState extends State<HomeScreen> {
   late Future<ApiResponse<List<AccommodationSummary>>> _popularFuture;
   late Future<Map<String, dynamic>> _locationFuture;
 
+  static bool _hasSessionLocation = false;
+  static int? _sessionLocationId;
+  static String _sessionLocationLabel = 'Đang xác định vị trí...';
+  static int _sessionCategoryIndex = 0;
+
   String currentLocation = 'Đang xác định vị trí...';
   int typeAccommodationSelect = 0;
   int? locationId;
@@ -144,7 +149,31 @@ class _HomeScreenState extends State<HomeScreen> {
     _popularFuture = Future.value(
       ApiResponse(success: true, message: '', code: 200, data: []),
     );
-    _initData();
+    if (_hasSessionLocation) {
+      locationId = _sessionLocationId;
+      currentLocation = _sessionLocationLabel;
+      typeAccommodationSelect = _sessionCategoryIndex;
+      _locationFuture = Future.value({
+        'label': _sessionLocationLabel,
+        'locationId': _sessionLocationId,
+      });
+      _refreshAccommodationData(locationId);
+    } else {
+      _initData();
+    }
+  }
+
+  void _saveSessionContext({
+    required int? locId,
+    required String label,
+    int? categoryIndex,
+  }) {
+    _hasSessionLocation = true;
+    _sessionLocationId = locId;
+    _sessionLocationLabel = label;
+    if (categoryIndex != null) {
+      _sessionCategoryIndex = categoryIndex;
+    }
   }
 
   Future<void> _initData() async {
@@ -156,13 +185,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if (locationData.containsKey('locationId') &&
           locationData['locationId'] != null) {
+        final int? fetchedId = locationData['locationId'] as int?;
+        final String fetchedLabel =
+            (locationData['label'] as String?) ?? 'Việt Nam';
+        _saveSessionContext(locId: fetchedId, label: fetchedLabel);
         setState(() {
-          locationId = locationData['locationId'] as int?;
-          currentLocation =
-              (locationData['label'] as String?) ?? 'Việt Nam';
+          locationId = fetchedId;
+          currentLocation = fetchedLabel;
           _refreshAccommodationData(locationId);
         });
       } else {
+        _saveSessionContext(locId: null, label: 'Khám phá toàn quốc');
         setState(() {
           locationId = null;
           currentLocation = 'Khám phá toàn quốc';
@@ -171,6 +204,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     } catch (_) {
       if (!mounted) return;
+      _saveSessionContext(locId: null, label: 'Khám phá toàn quốc');
       setState(() {
         locationId = null;
         currentLocation = 'Khám phá toàn quốc';
@@ -272,6 +306,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final String selectedLabel =
         (result['label'] as String?) ?? 'Khám phá toàn quốc';
 
+    _saveSessionContext(locId: selectedId, label: selectedLabel);
     setState(() {
       locationId = selectedId;
       currentLocation = selectedLabel;
@@ -476,6 +511,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: InkWell(
               borderRadius: BorderRadius.circular(22),
               onTap: () {
+                _sessionCategoryIndex = index;
                 setState(() {
                   typeAccommodationSelect = index;
                   _refreshAccommodationData(locationId);
