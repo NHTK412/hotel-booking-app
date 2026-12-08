@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart'
@@ -10,8 +12,11 @@ import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:hotel_booking_app/data/model/accommodation/accommodation_summary.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
+import 'package:hotel_booking_app/data/model/location/location_response.dart';
 import 'package:hotel_booking_app/data/repositories/accommodation_repository.dart';
+import 'package:hotel_booking_app/data/repositories/location_repository.dart';
 import 'package:hotel_booking_app/data/service/accommodation_service.dart';
+import 'package:hotel_booking_app/data/service/location_service.dart';
 import 'package:hotel_booking_app/data/service/location_servider.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -24,6 +29,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final AccommodationRepository _accommodationRepository =
       AccommodationRepository(AccommodationService());
+  final LocationRepository _locationRepository =
+      LocationRepository(LocationService());
 
   late Future<ApiResponse<List<AccommodationSummary>>> _nearbyFuture;
   late Future<ApiResponse<List<AccommodationSummary>>> _popularFuture;
@@ -230,13 +237,48 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _showLocationPickerSheet() async {
+    final result = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => _LocationPickerSheet(
+        locationRepository: _locationRepository,
+        currentLocationId: locationId,
+      ),
+    );
+
+    if (result == null || !mounted) return;
+
+    if (result['action'] == 'gps') {
+      setState(() {
+        currentLocation = 'Đang xác định vị trí...';
+      });
+      await _initData();
+      return;
+    }
+
+    final int? selectedId = result['locationId'] as int?;
+    final String selectedLabel =
+        (result['label'] as String?) ?? 'Khám phá toàn quốc';
+
+    setState(() {
+      locationId = selectedId;
+      currentLocation = selectedLabel;
+      _refreshAccommodationData(locationId);
+    });
+  }
+
   Widget _buildHeader() {
     return Row(
       children: [
         Expanded(
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
-            onTap: () => context.push('/map'),
+            onTap: _showLocationPickerSheet,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
@@ -999,6 +1041,440 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _LocationPickerSheet extends StatefulWidget {
+  final LocationRepository locationRepository;
+  final int? currentLocationId;
+
+  const _LocationPickerSheet({
+    required this.locationRepository,
+    this.currentLocationId,
+  });
+
+  @override
+  State<_LocationPickerSheet> createState() => _LocationPickerSheetState();
+}
+
+class _LocationPickerSheetState extends State<_LocationPickerSheet> {
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _debounce;
+
+  bool _isLoading = true;
+  String? _selectedProvince;
+  List<String> _provinces = [];
+  List<LocationResponse> _districts = [];
+  List<LocationResponse> _searchResults = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProvinces();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadProvinces() async {
+    setState(() => _isLoading = true);
+    try {
+      final res = await widget.locationRepository.getProvinces();
+      if (!mounted) return;
+      setState(() {
+        _provinces = res.data ?? [];
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _loadDistricts(String province) async {
+    setState(() {
+      _selectedProvince = province;
+      _isLoading = true;
+      _districts = [];
+    });
+    try {
+      final res = await widget.locationRepository.getDistrictsByProvince(
+        province,
+      );
+      if (!mounted) return;
+      setState(() {
+        _districts = res.data ?? [];
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+    }
+  }
+
+  void _onSearchChanged(String raw) {
+    _debounce?.cancel();
+    final keyword = raw.trim();
+    if (keyword.isEmpty) {
+      setState(() {
+        _searchResults = [];
+      });
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 300), () async {
+      if (!mounted) return;
+      setState(() => _isLoading = true);
+      try {
+        final res = await widget.locationRepository.getLocations(
+          keyword: keyword,
+          page: 0,
+          size: 20,
+        );
+        if (!mounted) return;
+        setState(() {
+          _searchResults = res.data ?? [];
+          _isLoading = false;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+      }
+    });
+  }
+
+  String _formatLocationLabel(LocationResponse loc) {
+    final parts = [
+      if (loc.districtName != null && loc.districtName!.trim().isNotEmpty)
+        loc.districtName!.trim(),
+      if (loc.provinceName != null && loc.provinceName!.trim().isNotEmpty)
+        loc.provinceName!.trim(),
+    ];
+    return parts.isNotEmpty ? parts.join(', ') : 'Việt Nam';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isSearching = _searchController.text.trim().isNotEmpty;
+    final double sheetHeight = MediaQuery.of(context).size.height * 0.78;
+
+    return SafeArea(
+      top: false,
+      child: SizedBox(
+        height: sheetHeight,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: Column(
+            children: [
+              const SizedBox(height: 10),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Chọn địa điểm',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: _onSearchChanged,
+                  decoration: InputDecoration(
+                    hintText: 'Tìm tỉnh, thành phố hoặc quận/huyện...',
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: AppColors.textMuted,
+                    ),
+                    suffixIcon: isSearching
+                        ? IconButton(
+                            onPressed: () {
+                              _searchController.clear();
+                              _onSearchChanged('');
+                            },
+                            icon: const Icon(
+                              Icons.clear_rounded,
+                              size: 18,
+                              color: AppColors.textMuted,
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (!isSearching) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _buildQuickActionTile(
+                          icon: Icons.public_rounded,
+                          label: 'Toàn quốc',
+                          selected: widget.currentLocationId == null,
+                          onTap: () => Navigator.of(context).pop({
+                            'locationId': null,
+                            'label': 'Khám phá toàn quốc',
+                          }),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _buildQuickActionTile(
+                          icon: Icons.my_location_rounded,
+                          label: 'Vị trí GPS',
+                          selected: false,
+                          onTap: () =>
+                              Navigator.of(context).pop({'action': 'gps'}),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (!isSearching && _selectedProvince != null)
+                InkWell(
+                  onTap: () => setState(() => _selectedProvince = null),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          size: 15,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Tất cả tỉnh / thành · $_selectedProvince',
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const Divider(height: 1, color: AppColors.border),
+              Expanded(child: _buildListBody(isSearching)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickActionTile({
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primarySoft : AppColors.background,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? AppColors.primary : AppColors.border,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 17, color: AppColors.primary),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildListBody(bool isSearching) {
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      );
+    }
+
+    if (isSearching) {
+      if (_searchResults.isEmpty) {
+        return const Center(
+          child: Text(
+            'Không tìm thấy địa điểm phù hợp.',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+          ),
+        );
+      }
+      return ListView.separated(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        itemCount: _searchResults.length,
+        separatorBuilder: (_, _) =>
+            const Divider(height: 1, indent: 52, color: AppColors.borderSoft),
+        itemBuilder: (context, index) {
+          final loc = _searchResults[index];
+          final label = _formatLocationLabel(loc);
+          final bool isSelected =
+              loc.locationId != null &&
+              loc.locationId == widget.currentLocationId;
+          return ListTile(
+            leading: const Icon(
+              Icons.location_on_outlined,
+              color: AppColors.primary,
+            ),
+            title: Text(
+              label,
+              style: TextStyle(
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected ? AppColors.primary : AppColors.textPrimary,
+              ),
+            ),
+            trailing: isSelected
+                ? const Icon(Icons.check_rounded, color: AppColors.primary)
+                : null,
+            onTap: () => Navigator.of(context).pop({
+              'locationId': loc.locationId,
+              'label': label,
+            }),
+          );
+        },
+      );
+    }
+
+    if (_selectedProvince != null) {
+      if (_districts.isEmpty) {
+        return const Center(
+          child: Text(
+            'Chưa có khu vực nào thuộc tỉnh/thành này.',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+          ),
+        );
+      }
+      return ListView.separated(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        itemCount: _districts.length,
+        separatorBuilder: (_, _) =>
+            const Divider(height: 1, indent: 52, color: AppColors.borderSoft),
+        itemBuilder: (context, index) {
+          final loc = _districts[index];
+          final label = _formatLocationLabel(loc);
+          final bool isSelected =
+              loc.locationId != null &&
+              loc.locationId == widget.currentLocationId;
+          return ListTile(
+            leading: const Icon(
+              Icons.location_on_outlined,
+              color: AppColors.primary,
+            ),
+            title: Text(
+              loc.districtName ?? label,
+              style: TextStyle(
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected ? AppColors.primary : AppColors.textPrimary,
+              ),
+            ),
+            subtitle: Text(
+              loc.provinceName ?? '',
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textMuted,
+              ),
+            ),
+            trailing: isSelected
+                ? const Icon(Icons.check_rounded, color: AppColors.primary)
+                : null,
+            onTap: () => Navigator.of(context).pop({
+              'locationId': loc.locationId,
+              'label': label,
+            }),
+          );
+        },
+      );
+    }
+
+    if (_provinces.isEmpty) {
+      return const Center(
+        child: Text(
+          'Chưa có danh sách tỉnh/thành phố.',
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      itemCount: _provinces.length,
+      separatorBuilder: (_, _) =>
+          const Divider(height: 1, indent: 52, color: AppColors.borderSoft),
+      itemBuilder: (context, index) {
+        final province = _provinces[index];
+        return ListTile(
+          leading: const Icon(
+            Icons.location_city_rounded,
+            color: AppColors.textSecondary,
+          ),
+          title: Text(
+            province,
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          trailing: const Icon(
+            Icons.chevron_right_rounded,
+            color: AppColors.textMuted,
+          ),
+          onTap: () => _loadDistricts(province),
+        );
+      },
     );
   }
 }
