@@ -30,6 +30,7 @@ import '../../enum/amenity_enum.dart';
 // }
 class RoomTypeDetail {
   final int? roomTypeId;
+  final int? accommodationId;
   final String? name;
   final String? image;
   final List<String> imagesPreview;
@@ -46,6 +47,7 @@ class RoomTypeDetail {
 
   RoomTypeDetail({
     required this.roomTypeId,
+    this.accommodationId,
     required this.name,
     required this.price,
     required this.image,
@@ -91,6 +93,7 @@ class RoomTypeDetail {
   factory RoomTypeDetail.fromJson(Map<String, dynamic> json) {
     return RoomTypeDetail(
       roomTypeId: json['roomtypeId'] as int?,
+      accommodationId: (json['accommodationId'] as num?)?.toInt(),
       name: json['name'] as String?,
       price: (json['price'] as num?)?.toDouble(),
       image: json['image'] as String?,

@@ -49,4 +49,25 @@ class UserService {
       rethrow;
     }
   }
+
+  Future<Response> updateUserProfilePartial({
+    String? name,
+    String? phone,
+    String? email,
+    String? gender,
+    DateTime? birthday,
+    String? address,
+    String? avatarUrl,
+  }) async {
+    final Map<String, dynamic> payload = <String, dynamic>{
+      if (name != null) 'name': name,
+      if (phone != null) 'phone': phone,
+      if (email != null) 'email': email,
+      if (gender != null) 'gender': gender,
+      if (birthday != null) 'birthday': birthday.toIso8601String(),
+      if (address != null) 'address': address,
+      if (avatarUrl != null) 'avatarUrl': avatarUrl,
+    };
+    return _dio.put('/users/me', data: payload);
+  }
 }

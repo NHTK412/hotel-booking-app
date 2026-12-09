@@ -46,7 +46,7 @@ class _OfflineQrDialogState extends State<OfflineQrDialog> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Chỉ cấp mã QR Check-in cho đơn đã xác nhận thanh toán.';
+        _error = 'Chỉ cấp mã QR nhận phòng cho đơn đã xác nhận thanh toán.';
       });
     }
   }
@@ -54,7 +54,7 @@ class _OfflineQrDialogState extends State<OfflineQrDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Mã QR Check-in #${widget.bookingId}'),
+      title: Text('Mã QR nhận phòng #${widget.bookingId}'),
       content: SizedBox(
         width: 240,
         child: _loading
@@ -73,7 +73,7 @@ class _OfflineQrDialogState extends State<OfflineQrDialog> {
                         ),
                       const SizedBox(height: 10),
                       const Text(
-                        'Xuất trình mã này cho Lễ tân khi nhận phòng.\nKý số HMAC-SHA256 · Hiệu lực 24 giờ.',
+                        'Xuất trình mã này cho lễ tân khi nhận phòng.\nMã có hiệu lực trong 24 giờ.',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, color: Colors.black54),
                       ),

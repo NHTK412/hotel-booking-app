@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hotel_booking_app/features/auth/providers/auth_providers.dart';
+import 'package:hotel_booking_app/features/voucher/data/voucher_wallet_model.dart';
 
 class VoucherRepository {
   final Dio _dio;
@@ -34,6 +35,39 @@ class VoucherRepository {
         'orderAmount': orderAmount,
       },
     );
+  }
+
+  Future<List<UserVoucherWalletItem>> getMyVoucherWallet({
+    int? accommodationId,
+    double? orderAmount,
+  }) async {
+    final res = await _dio.get(
+      'vouchers/wallet',
+      queryParameters: {
+        if (accommodationId != null) 'accommodationId': accommodationId,
+        if (orderAmount != null) 'orderAmount': orderAmount,
+      },
+    );
+    final raw = res.data is Map ? res.data['data'] : null;
+    if (raw is List) {
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map(UserVoucherWalletItem.fromJson)
+          .toList();
+    }
+    return const [];
+  }
+
+  Future<UserVoucherWalletItem> saveVoucherToWallet(String code) async {
+    final res = await _dio.post(
+      'vouchers/wallet/save',
+      data: {'code': code.trim()},
+    );
+    final data = res.data is Map ? res.data['data'] as Map<String, dynamic>? : null;
+    if (data == null) {
+      throw Exception('Không thể lưu mã khuyến mãi vào ví.');
+    }
+    return UserVoucherWalletItem.fromJson(data);
   }
 }
 

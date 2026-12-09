@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hotel_booking_app/core/di/service_locator.dart';
 import 'package:hotel_booking_app/core/models/json_parsers.dart';
@@ -141,10 +142,16 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                     itemBuilder: (context, index) {
                       final item = _items[index];
                       return ListTile(
-                        tileColor: item.isRead ? Colors.white : Colors.blue.withValues(alpha: 0.06),
+                        tileColor: item.isRead
+                            ? AppColors.surface
+                            : AppColors.primarySoft,
                         leading: Icon(
-                          item.isRead ? Icons.notifications_none : Icons.notifications_active,
-                          color: item.isRead ? Colors.grey : Theme.of(context).colorScheme.primary,
+                          item.isRead
+                              ? Icons.notifications_none_rounded
+                              : Icons.notifications_active_rounded,
+                          color: item.isRead
+                              ? AppColors.textMuted
+                              : AppColors.primary,
                         ),
                         title: Text(
                           item.title,

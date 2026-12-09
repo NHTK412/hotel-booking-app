@@ -3,14 +3,11 @@ import 'dart:ui'; // Để dùng ImageFilter.blur
 import 'package:dio/dio.dart'; // Import Dio để bắt lỗi chính xác
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hotel_booking_app/app_state.dart';
-// Bỏ import vector_wave_clipper
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/auth/auth_resgister.dart';
-import 'package:hotel_booking_app/data/model/auth/auth_response.dart';
 import 'package:hotel_booking_app/data/repositories/auth_repository.dart';
 import 'package:hotel_booking_app/data/service/auth_service.dart';
-import 'package:provider/provider.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -32,9 +29,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscureConfirmPass = true;
   bool _isLoading = false;
 
-  // Màu chủ đạo (Đồng bộ với Login)
-  final Color primaryBlue = const Color(0xFF5496D2);
-  final Color lightBlueBg = const Color(0xFFF0F4F8);
+  // Màu chủ đạo (Đồng bộ hệ màu AppColors)
+  final Color primaryBlue = AppColors.primary;
+  final Color lightBlueBg = AppColors.surfaceMuted;
 
   @override
   void dispose() {
@@ -81,7 +78,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               width: size.width * 0.6,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFF29B6F6).withOpacity(0.1),
+                color: AppColors.primaryLight.withValues(alpha: 0.08),
               ),
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 60, sigmaY: 60),
@@ -333,38 +330,41 @@ class _RegisterScreenState extends State<RegisterScreen> {
         password: password,
       );
 
-      final ApiResponse<AuthResponse> response = await AuthRepository(
+      final ApiResponse<bool> otpResponse = await AuthRepository(
         AuthService(),
-      ).register(authRegister);
+      ).sendOtp(email, purpose: 'REGISTER');
 
       if (!mounted) return;
 
-      if (response.code != null && response.code! >= 200 && response.code! < 300) {
-        final AuthResponse authResponse = response.data!;
-        String accessToken = authResponse.accessToken ?? "";
-
-        // Đăng nhập luôn sau khi đăng ký thành công
-        await context.read<AppState>().logIn(
-          accessToken,
-          authResponse.userId,
-          refreshToken: authResponse.refreshToken,
+      if (otpResponse.code != null &&
+          otpResponse.code! >= 200 &&
+          otpResponse.code! < 300) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              "Mã xác thực 6 chữ số đã được gửi tới email của bạn.",
+            ),
+          ),
         );
-
-        // Hiển thị thông báo hoặc chuyển trang (logic của appState sẽ tự chuyển trang)
-        // ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Chào mừng bạn đến với VnTravel!")));
-      }
-      // Xử lý lỗi trả về từ API (ví dụ email đã tồn tại)
-      else {
-        _showErrorDialog(response.message ?? "Đăng ký thất bại.");
+        context.push(
+          Uri(
+            path: "/password_reset",
+            queryParameters: {"email": email, "sent": "1"},
+          ).toString(),
+          extra: authRegister,
+        );
+      } else {
+        _showErrorDialog(
+          otpResponse.message ?? "Không thể gửi mã xác thực OTP.",
+        );
       }
     } on DioException catch (e) {
-      // Xử lý lỗi kết nối hoặc server
       String errorMsg = "Lỗi kết nối server.";
       if (e.response?.statusCode == 409) {
         errorMsg = "Email hoặc số điện thoại đã được đăng ký.";
-      } else if (e.response?.data != null &&
+      } else if (e.response?.data is Map &&
           e.response?.data['message'] != null) {
-        errorMsg = e.response?.data['message'];
+        errorMsg = e.response!.data['message'].toString();
       }
       if (mounted) _showErrorDialog(errorMsg);
     } catch (e) {
@@ -395,7 +395,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  // Helper Widget Input (Đồng bộ style với Login)
+  // Helper Widget Input (1 lớp khung chuẩn Material 3, prefixIcon nằm trong viền)
   Widget _buildInputBox({
     required TextEditingController controller,
     required IconData icon,
@@ -404,24 +404,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
     bool isPassword = false,
     Widget? suffixIcon,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: lightBlueBg,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      child: TextField(
-        controller: controller,
-        obscureText: isPassword,
-        keyboardType: inputType,
-        style: const TextStyle(fontSize: 16, color: Colors.black87),
-        decoration: InputDecoration(
-          icon: Icon(icon, color: primaryBlue.withOpacity(0.7), size: 22),
-          suffixIcon: suffixIcon,
-          hintText: hint,
-          hintStyle: TextStyle(color: Colors.grey[400], fontSize: 15),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+    return TextField(
+      controller: controller,
+      obscureText: isPassword,
+      keyboardType: inputType,
+      style: const TextStyle(fontSize: 15, color: AppColors.textPrimary),
+      decoration: InputDecoration(
+        prefixIcon: Icon(
+          icon,
+          color: primaryBlue.withValues(alpha: 0.75),
+          size: 21,
+        ),
+        suffixIcon: suffixIcon,
+        hintText: hint,
+        hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 15),
+        filled: true,
+        fillColor: lightBlueBg,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 15,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: primaryBlue, width: 1.5),
         ),
       ),
     );

@@ -15,6 +15,7 @@ class AccommodationRepository {
     int size = 10,
     String? type,
     int? locationId,
+    String? province,
     bool? sortBy,
   }) async {
     try {
@@ -24,6 +25,8 @@ class AccommodationRepository {
           'size': size,
           if (type != null) 'type': type,
           if (locationId != null) 'locationId': locationId,
+          if (province != null && province.trim().isNotEmpty)
+            'province': province.trim(),
           if (sortBy != null) 'sortBy': sortBy,
         },
       );

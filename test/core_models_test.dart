@@ -3,6 +3,9 @@ import 'package:hotel_booking_app/core/models/booking_status_enum.dart';
 import 'package:hotel_booking_app/core/models/json_parsers.dart';
 import 'package:hotel_booking_app/core/models/payment_status_enum.dart';
 import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
+import 'package:hotel_booking_app/data/model/payment/create_payment_order_request.dart';
+import 'package:hotel_booking_app/data/model/payment/payment_order_response.dart';
+import 'package:hotel_booking_app/features/wallet/data/wallet_models.dart';
 
 void main() {
   group('Null-safe Core Models & Enums (HBV2-26)', () {
@@ -50,6 +53,54 @@ void main() {
       expect(MediaUrlResolver.resolve(null), '');
       expect(MediaUrlResolver.isSuccessStatusCode(201), isTrue);
       expect(MediaUrlResolver.isSuccessStatusCode(404), isFalse);
+    });
+
+    test('VNPay CreatePaymentOrderRequest and PaymentOrderResponse parse cleanly (HBV2-44)', () {
+      final req = CreatePaymentOrderRequest(
+        bookingId: 101,
+        description: 'Thanh toan don dat phong #101',
+      );
+      final reqJson = req.toJson();
+      expect(reqJson['bookingId'], 101);
+      expect(reqJson['provider'], 'VNPAY');
+
+      final res = PaymentOrderResponse.fromJson({
+        'payment_url': 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=abc',
+        'order_url': 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=abc',
+        'order_token': '261208_abc_101',
+        'return_message': 'Tạo URL thanh toán VNPay thành công',
+        'provider': 'VNPAY',
+        'return_code': 1,
+      });
+      expect(res.paymentUrl, contains('sandbox.vnpayment.vn'));
+      expect(res.provider, 'VNPAY');
+      expect(res.orderToken, '261208_abc_101');
+      expect(res.returnCode, 1);
+    });
+
+    test('WalletModel and WalletTransactionModel parse safely (HBV2-52)', () {
+      final wallet = WalletModel.fromJson({
+        'walletId': 12,
+        'availableBalance': 850000.0,
+        'pendingBalance': 0,
+        'lockedBalance': 150000,
+        'currency': 'VND',
+        'status': 'ACTIVE',
+      });
+      expect(wallet.walletId, 12);
+      expect(wallet.availableBalance, 850000.0);
+      expect(wallet.lockedBalance, 150000.0);
+
+      final tx = WalletTransactionModel.fromJson({
+        'transactionId': 99,
+        'type': 'REFUND_CREDIT',
+        'direction': 'CREDIT',
+        'amount': 500000,
+        'balanceAfter': 850000,
+        'description': 'Hoàn tiền đơn #101',
+      });
+      expect(tx.isCredit, isTrue);
+      expect(tx.amount, 500000.0);
     });
   });
 }

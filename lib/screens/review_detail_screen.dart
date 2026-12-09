@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hotel_booking_app/config/app_config.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/core/utils/media_url_resolver.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/review/review_summary.dart';
@@ -104,24 +104,24 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.background,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(
-            Icons.arrow_back_ios_new,
-            color: Colors.black,
-            size: 20,
+            Icons.arrow_back_ios_new_rounded,
+            color: AppColors.textPrimary,
+            size: 18,
           ),
           onPressed: () => context.pop(),
         ),
         centerTitle: true,
         title: const Text(
-          "Tất Cả Nhận Xét",
+          'Tất cả đánh giá',
           style: TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.bold,
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w700,
             fontSize: 18,
           ),
         ),
@@ -169,13 +169,11 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
               itemCount: _allReviews.length + (_isLoadingMore ? 1 : 0),
               itemBuilder: (context, index) {
                 if (index == _allReviews.length) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 20),
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
                     child: Center(
                       child: CircularProgressIndicator(
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          Colors.blueAccent,
-                        ),
+                        color: AppColors.primary,
                       ),
                     ),
                   );

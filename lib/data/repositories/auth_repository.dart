@@ -78,9 +78,9 @@ class AuthRepository {
     }
   }
 
-  Future<ApiResponse<bool>> sendOtp(String email) async {
+  Future<ApiResponse<bool>> sendOtp(String email, {String? purpose}) async {
     try {
-      final Response response = await apiService.sendOtp(email);
+      final Response response = await apiService.sendOtp(email, purpose: purpose);
 
       final ApiResponse<bool> apiResponse = ApiResponse.fromJson(
         response.statusCode,

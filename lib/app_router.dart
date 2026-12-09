@@ -3,6 +3,8 @@ import 'package:hotel_booking_app/app_state.dart';
 import 'package:hotel_booking_app/features/auth/presentation/splash_screen.dart';
 import 'package:hotel_booking_app/features/notification/presentation/notification_center_screen.dart';
 import 'package:hotel_booking_app/features/payment/presentation/payment_result_screen.dart';
+import 'package:hotel_booking_app/features/wallet/presentation/wallet_screen.dart';
+import 'package:hotel_booking_app/features/voucher/presentation/voucher_wallet_screen.dart';
 import 'package:hotel_booking_app/screens/booking_screen.dart';
 import 'package:hotel_booking_app/screens/calendar_detail_screen.dart';
 import 'package:hotel_booking_app/screens/calendar_screen.dart';
@@ -11,6 +13,8 @@ import 'package:hotel_booking_app/screens/filter_hotel_screen.dart';
 import 'package:hotel_booking_app/screens/home_screen.dart';
 import 'package:hotel_booking_app/screens/hotel_list_screen.dart';
 import 'package:hotel_booking_app/screens/locations_screen.dart';
+import 'package:hotel_booking_app/data/model/auth/auth_resgister.dart';
+import 'package:hotel_booking_app/screens/forgot_password_screen.dart';
 import 'package:hotel_booking_app/screens/login_screen.dart';
 import 'package:hotel_booking_app/screens/main_menu_screen.dart';
 import 'package:hotel_booking_app/screens/map_screen.dart';
@@ -25,6 +29,7 @@ import 'package:hotel_booking_app/screens/search_hotel_screen.dart';
 
 class AppRouter {
   final AppState appState;
+  BookingParams? _lastBookingParams;
 
   AppRouter({required this.appState});
 
@@ -46,11 +51,26 @@ class AppRouter {
         },
       ),
       GoRoute(
+        path: '/forgot-password',
+        builder: (context, state) {
+          final String initialEmail = state.uri.queryParameters['email'] ?? '';
+          return ForgotPasswordScreen(initialEmail: initialEmail);
+        },
+      ),
+      GoRoute(
         path: "/password_reset",
         builder: (context, state) {
           final String email = state.uri.queryParameters['email'] ?? '';
+          final bool alreadySent = state.uri.queryParameters['sent'] == '1';
+          final AuthRegister? pendingRegister = state.extra is AuthRegister
+              ? state.extra as AuthRegister
+              : null;
 
-          return OtpVerificationScreen(email: email); // Th
+          return OtpVerificationScreen(
+            email: email,
+            alreadySent: alreadySent,
+            pendingRegister: pendingRegister,
+          );
         },
       ),
       GoRoute(
@@ -115,14 +135,30 @@ class AppRouter {
       GoRoute(
         path: "/payment",
         builder: (context, state) {
-          // return PaymentScreen();
-          final BookingParams params = state.extra as BookingParams;
+          final BookingParams? incoming = state.extra is BookingParams
+              ? state.extra as BookingParams
+              : null;
+          if (incoming != null) {
+            _lastBookingParams = incoming;
+          }
+          final BookingParams? params = incoming ?? _lastBookingParams;
+          if (params == null) {
+            return const HomeScreen();
+          }
           return PaymentScreen(bookingParams: params);
         },
       ),
       GoRoute(
         path: "/notifications",
         builder: (context, state) => const NotificationCenterScreen(),
+      ),
+      GoRoute(
+        path: "/wallet",
+        builder: (context, state) => const WalletScreen(),
+      ),
+      GoRoute(
+        path: "/voucher-wallet",
+        builder: (context, state) => const VoucherWalletScreen(),
       ),
       GoRoute(
         path: "/payment-result/:bookingId",
@@ -134,22 +170,31 @@ class AppRouter {
       GoRoute(
         path: "/booking",
         builder: (context, state) {
-          // return BookingScreen();
-          // final BookingParams params = BookingParams.fromState(state);
-          final BookingParams params = state.extra as BookingParams;
-          return BookingScreen(
-            // roomTypeId: params.roomTypeId,
-            // originalPrice: params.originalPrice,
-            // accommodationName: params.accommodationName,
-            // roomTypeName: params.roomTypeName,
-            bookingParams: params,
-          );
+          final BookingParams? incoming = state.extra is BookingParams
+              ? state.extra as BookingParams
+              : null;
+          if (incoming != null) {
+            _lastBookingParams = incoming;
+          }
+          final BookingParams? params = incoming ?? _lastBookingParams;
+          if (params == null) {
+            return const HomeScreen();
+          }
+          return BookingScreen(bookingParams: params);
         },
       ),
 
       GoRoute(
         path: "/calendar_detail",
-        builder: (context, state) => CalendarDetailScreen(),
+        builder: (context, state) {
+          final tabFromQuery = int.tryParse(
+            state.uri.queryParameters['tab'] ?? '',
+          );
+          final tabFromExtra = state.extra is int ? state.extra as int : null;
+          return CalendarDetailScreen(
+            initialTabIndex: tabFromQuery ?? tabFromExtra ?? 0,
+          );
+        },
       ),
 
       GoRoute(path: "/map", builder: (context, state) => const MapScreen()),
@@ -199,13 +244,19 @@ class AppRouter {
       if (!isLoggedIn &&
           (location != '/' &&
               location != '/register' &&
+              location != '/forgot-password' &&
               location != '/password_reset' &&
               location != '/reset-password')) {
         return '/';
       }
 
-      // Nếu đã login và đang ở trang login -> redirect về home
-      if (isLoggedIn && location == '/') {
+      // Nếu đã login và đang ở các trang Auth -> redirect về home
+      if (isLoggedIn &&
+          (location == '/' ||
+              location == '/register' ||
+              location == '/forgot-password' ||
+              location == '/password_reset' ||
+              location == '/reset-password')) {
         return '/home';
       }
 
@@ -217,6 +268,7 @@ class AppRouter {
 
 class BookingParams {
   final int roomTypeId;
+  final int? accommodationId;
   final double originalPrice;
   final double discountedPrice;
   final String accommodationName;
@@ -231,6 +283,7 @@ class BookingParams {
 
   BookingParams({
     required this.roomTypeId,
+    this.accommodationId,
     required this.originalPrice,
     required this.accommodationName,
     required this.discountedPrice,
@@ -256,6 +309,7 @@ class BookingParams {
   }) {
     return BookingParams(
       roomTypeId: roomTypeId,
+      accommodationId: accommodationId,
       originalPrice: originalPrice,
       accommodationName: accommodationName,
       roomTypeName: roomTypeName,
@@ -279,6 +333,7 @@ class BookingParams {
 
     return BookingParams(
       roomTypeId: int.tryParse(qp['roomTypeId'] ?? '') ?? 0,
+      accommodationId: int.tryParse(qp['accommodationId'] ?? ''),
       originalPrice: double.tryParse(qp['originalPrice'] ?? '') ?? 0.0,
       accommodationName: qp['accommodationName'] ?? '',
       roomTypeName: qp['roomTypeName'] ?? '',

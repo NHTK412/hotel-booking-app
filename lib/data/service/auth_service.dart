@@ -19,8 +19,14 @@ class AuthService {
     return dio.post('auth/register', data: authRegister.toJson());
   }
 
-  Future<Response> sendOtp(String email) async {
-    return dio.post('auth/send-otp', data: {'email': email});
+  Future<Response> sendOtp(String email, {String? purpose}) async {
+    return dio.post(
+      'auth/send-otp',
+      data: {
+        'email': email,
+        if (purpose != null && purpose.isNotEmpty) 'purpose': purpose,
+      },
+    );
   }
 
   Future<Response> verifyOtp(String email, String otp) async {

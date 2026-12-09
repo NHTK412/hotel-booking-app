@@ -1,94 +1,130 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hotel_booking_app/core/theme/app_colors.dart';
 import 'package:hotel_booking_app/data/enum/booking_status_enum.dart';
 import 'package:hotel_booking_app/data/model/api_response.dart';
 import 'package:hotel_booking_app/data/model/booking/booking_detail.dart';
-// import 'package:hotel_booking_app/data/model/booking/booking_detail.dart'; // Có thể không cần nếu dùng Summary cho list
 import 'package:hotel_booking_app/data/model/booking/booking_summary.dart';
-import 'package:hotel_booking_app/data/model/zalopay/zalopay_request.dart';
-import 'package:hotel_booking_app/data/model/zalopay/zalopay_response.dart';
+import 'package:hotel_booking_app/data/model/payment/create_payment_order_request.dart';
+import 'package:hotel_booking_app/data/model/payment/payment_order_response.dart';
 import 'package:hotel_booking_app/data/repositories/booking_repostiory.dart';
+import 'package:hotel_booking_app/data/repositories/payment_repository.dart';
 import 'package:hotel_booking_app/data/repositories/review_repository.dart';
-import 'package:hotel_booking_app/data/repositories/zalopay_repository.dart';
 import 'package:hotel_booking_app/data/service/booking_service.dart';
+import 'package:hotel_booking_app/data/service/payment_service.dart';
 import 'package:hotel_booking_app/data/service/review_service.dart';
-import 'package:hotel_booking_app/data/service/zalopay_service.dart';
-import 'package:hotel_booking_app/screens/map_screen.dart';
 import 'package:hotel_booking_app/screens/web_view_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class CalendarDetailScreen extends StatefulWidget {
-  const CalendarDetailScreen({super.key});
+  final int initialTabIndex;
+
+  const CalendarDetailScreen({super.key, this.initialTabIndex = 0});
+
+  static int tabIndexForStatus(BookingStatusEnum status) {
+    switch (status) {
+      case BookingStatusEnum.waitingForPayment:
+        return 0;
+      case BookingStatusEnum.confirmed:
+        return 1;
+      case BookingStatusEnum.checkIn:
+        return 2;
+      case BookingStatusEnum.checkedOut:
+        return 3;
+      case BookingStatusEnum.canceled:
+      case BookingStatusEnum.expired:
+      case BookingStatusEnum.noShow:
+        return 4;
+    }
+  }
 
   @override
-  _CalendarDetailScreenState createState() => _CalendarDetailScreenState();
+  State<CalendarDetailScreen> createState() => _CalendarDetailScreenState();
 }
 
 class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
-  final BookingRepository bookingRepository = BookingRepository(
+  final BookingRepository _bookingRepository = BookingRepository(
     bookingService: BookingService(),
   );
-
-  final ReviewRepository reviewRepository = ReviewRepository(
+  final ReviewRepository _reviewRepository = ReviewRepository(
     reviewService: ReviewService(),
   );
 
-  @override
-  void initState() {
-    super.initState();
-    // Không cần gọi API ở đây nữa vì FutureBuilder sẽ lo việc đó theo từng Tab
-    _isLoading = false;
+  bool _isLoading = false;
+
+  int _calculateNights(DateTime? checkIn, DateTime? checkOut) {
+    if (checkIn == null || checkOut == null) return 1;
+    final start = DateTime(checkIn.year, checkIn.month, checkIn.day);
+    final end = DateTime(checkOut.year, checkOut.month, checkOut.day);
+    final diff = end.difference(start).inDays;
+    return diff > 0 ? diff : 1;
   }
 
-  late bool _isLoading;
+  String _formatVnd(double amount) {
+    return '${NumberFormat('#,###').format(amount.round())} đ';
+  }
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 5,
+      initialIndex: widget.initialTabIndex.clamp(0, 4),
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F9FD),
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          backgroundColor: Colors.white,
+          backgroundColor: AppColors.background,
           elevation: 0,
           leading: IconButton(
             icon: const Icon(
-              Icons.arrow_back_ios_new,
-              color: Colors.black,
-              size: 20,
+              Icons.arrow_back_ios_new_rounded,
+              color: AppColors.textPrimary,
+              size: 18,
             ),
             onPressed: () => context.pop(),
           ),
           centerTitle: true,
-          title: const Text(
-            "Lịch Trình Chi Tiết",
-            style: TextStyle(
-              color: Colors.black,
-              fontWeight: FontWeight.bold,
-              fontSize: 18,
+          title: const Text('Lịch trình chi tiết'),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(50),
+            child: Container(
+              alignment: Alignment.centerLeft,
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: AppColors.border)),
+              ),
+              child: const TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                padding: EdgeInsets.symmetric(horizontal: 12),
+                labelColor: AppColors.primary,
+                unselectedLabelColor: AppColors.textSecondary,
+                indicatorColor: AppColors.primary,
+                indicatorWeight: 2.8,
+                indicatorSize: TabBarIndicatorSize.label,
+                dividerColor: Colors.transparent,
+                labelStyle: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+                unselectedLabelStyle: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  fontSize: 14,
+                ),
+                tabs: [
+                  Tab(text: 'Chờ thanh toán'),
+                  Tab(text: 'Chờ nhận'),
+                  Tab(text: 'Đang lưu trú'),
+                  Tab(text: 'Đã trả'),
+                  Tab(text: 'Đã hủy'),
+                ],
+              ),
             ),
-          ),
-          bottom: const TabBar(
-            isScrollable: true,
-            labelColor: Colors.blueAccent,
-            unselectedLabelColor: Colors.grey,
-            indicatorColor: Colors.blueAccent,
-            indicatorWeight: 3,
-            labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-            tabs: [
-              Tab(text: "Chờ thanh toán"),
-              Tab(text: "Chờ nhận"),
-              Tab(text: "Đã nhận"),
-              Tab(text: "Đã trả"),
-              Tab(text: "Đã hủy"),
-            ],
           ),
         ),
         body: TabBarView(
           children: [
             _buildListByStatus(BookingStatusEnum.waitingForPayment),
-            _buildListByStatus(BookingStatusEnum.pending),
+            _buildListByStatus(BookingStatusEnum.confirmed),
             _buildListByStatus(BookingStatusEnum.checkIn),
             _buildListByStatus(BookingStatusEnum.checkedOut),
             _buildListByStatus(BookingStatusEnum.canceled),
@@ -98,129 +134,262 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
     );
   }
 
-  // SỬA: Hàm này giờ gọi API trực tiếp dựa trên status được truyền vào
   Widget _buildListByStatus(BookingStatusEnum status) {
     return FutureBuilder<ApiResponse<List<BookingSummary>>>(
-      future: bookingRepository.getBookingByMe(status: status),
+      future: _bookingRepository.getBookingByMe(status: status),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        } else if (snapshot.hasError) {
-          return Center(child: Text('Lỗi: ${snapshot.error}'));
-        } else if (snapshot.hasData) {
-          final list = snapshot.data!.data ?? [];
-
-          // SỬA: Xử lý logic hiển thị ngay trong builder
-          if (list.isEmpty) {
-            return _buildEmptyState();
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: list.length,
-            itemBuilder: (context, index) => _buildBookingCard(list[index]),
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
           );
-        } else {
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Không thể tải danh sách đơn đặt phòng.',
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
+          );
+        }
+
+        final list = snapshot.data?.data ?? [];
+        if (list.isEmpty) {
           return _buildEmptyState();
         }
+
+        return RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () async => setState(() {}),
+          child: ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            itemCount: list.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 14),
+            itemBuilder: (context, index) => _buildBookingCard(list[index]),
+          ),
+        );
       },
     );
   }
 
-  // Widget hiển thị khi không có dữ liệu
   Widget _buildEmptyState() {
     return Center(
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.event_note_outlined, size: 80, color: Colors.grey[300]),
-          const SizedBox(height: 16),
+        mainAxisSize: MainAxisSize.min,
+        children: const [
+          Icon(
+            Icons.receipt_long_outlined,
+            size: 56,
+            color: AppColors.textMuted,
+          ),
+          SizedBox(height: 12),
           Text(
-            "Không có dữ liệu",
-            style: TextStyle(color: Colors.grey[500], fontSize: 16),
+            'Chưa có đơn đặt phòng ở mục này',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 15),
           ),
         ],
       ),
     );
   }
 
-  // SỬA: Đổi kiểu dữ liệu đầu vào thành BookingSummary để khớp với API
   Widget _buildBookingCard(BookingSummary booking) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
+    final int nights = _calculateNights(booking.checkInAt, booking.checkOutAt);
+    final String checkInText = booking.checkInAt != null
+        ? DateFormat('dd/MM/yyyy').format(booking.checkInAt!)
+        : '--/--';
+    final String checkOutText = booking.checkOutAt != null
+        ? DateFormat('dd/MM/yyyy').format(booking.checkOutAt!)
+        : '--/--';
+
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => _showBookingDetailModal(booking.bookingId),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => _showBookingDetailModal(booking.bookingId),
+          padding: const EdgeInsets.all(16),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    _buildLeadingStatusIcon(booking.status),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
+              // Hàng 1: Mã đơn + Badge trạng thái
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: AppColors.primarySoft,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.confirmation_number_outlined,
+                          size: 18,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            "Mã: #${booking.bookingId}",
+                            'Đơn đặt phòng #${booking.bookingId}',
                             style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.grey,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              color: AppColors.textPrimary,
                             ),
                           ),
                           Text(
                             booking.customerName,
                             style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 17,
+                              fontSize: 12.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  _buildStatusBadge(booking.status),
+                ],
+              ),
+
+              const SizedBox(height: 14),
+
+              // Hàng 2: Thanh thời gian nhận/trả phòng kiểu Boarding Pass
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceSoft,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Nhận phòng',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            checkInText,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const Icon(Icons.chevron_right, color: Colors.grey),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      "${DateFormat('dd/MM').format(booking.checkInAt!)} - ${DateFormat('dd/MM').format(booking.checkOutAt!)}",
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primarySoft,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        '$nights đêm',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
                     ),
-                    Text(
-                      NumberFormat.currency(
-                        locale: 'vi',
-                        symbol: 'đ',
-                      ).format(booking.finalPrice),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.blueAccent,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          const Text(
+                            'Trả phòng',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            checkOutText,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
+              ),
+
+              const SizedBox(height: 12),
+
+              // Hàng 3: Tổng tiền + Xem chi tiết
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    _formatVnd(booking.finalPrice),
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        booking.status == BookingStatusEnum.waitingForPayment
+                            ? 'Thanh toán / Chi tiết'
+                            : 'Xem chi tiết',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: AppColors.primary,
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
@@ -233,14 +402,11 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
     double latitude,
     double longitude,
   ) async {
-    final String googleMapsUrl =
-        "https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&travelmode=driving";
-    final Uri uri = Uri.parse(googleMapsUrl);
-
+    final Uri uri = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&destination=$latitude,$longitude&travelmode=driving',
+    );
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
-      throw 'Could not launch $googleMapsUrl';
     }
   }
 
@@ -251,22 +417,28 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
     String? errorMessage;
 
     try {
-      final ZalopayRequest zalopayRequest = ZalopayRequest(
-        bookingId: bookingDetail.bookingId,
-        description: "Thanh toan don hang",
-      );
+      final CreatePaymentOrderRequest paymentRequest =
+          CreatePaymentOrderRequest(
+            bookingId: bookingDetail.bookingId,
+            description: 'Thanh toan don dat phong #${bookingDetail.bookingId}',
+            provider: 'VNPAY',
+          );
 
-      ApiResponse<ZalopayResponse> zalopayResult = await ZalopayRepository(
-        zalopayService: ZalopayService(),
-      ).createZalopayPayment(zalopayRequest);
+      final ApiResponse<PaymentOrderResponse> paymentResult =
+          await PaymentRepository(
+            paymentService: PaymentService(),
+          ).createPaymentOrder(paymentRequest);
 
-      if (zalopayResult.code == 200 && zalopayResult.data != null) {
-        redirectUrl = zalopayResult.data!.orderUrl;
+      if ((paymentResult.code == 200 || paymentResult.code == 201) &&
+          paymentResult.data != null &&
+          paymentResult.data!.paymentUrl.isNotEmpty) {
+        redirectUrl = paymentResult.data!.paymentUrl;
       } else {
-        errorMessage = "Lỗi tạo cổng thanh toán: ${zalopayResult.message}";
+        errorMessage =
+            'Lỗi tạo cổng thanh toán VNPay: ${paymentResult.message}';
       }
     } catch (e) {
-      errorMessage = "Đã xảy ra lỗi: $e";
+      errorMessage = 'Đã xảy ra lỗi: $e';
     } finally {
       _hideBlockingLoader();
     }
@@ -275,8 +447,11 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
 
     if (redirectUrl != null) {
       Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => WebViewScreen(url: redirectUrl!),
+        MaterialPageRoute<void>(
+          builder: (context) => WebViewScreen(
+            url: redirectUrl!,
+            bookingId: bookingDetail.bookingId,
+          ),
         ),
       );
     } else if (errorMessage != null) {
@@ -285,15 +460,15 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
   }
 
   void _showErrorDialog(String message) {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Thông báo"),
+        title: const Text('Thông báo'),
         content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text("Đóng"),
+            child: const Text('Đóng'),
           ),
         ],
       ),
@@ -302,380 +477,528 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
 
   void _showBlockingLoader() {
     if (!mounted || _isLoading) return;
-
     _isLoading = true;
 
-    showDialog(
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
       useRootNavigator: true,
-      builder: (dialogContext) => const Dialog(
+      builder: (_) => const Dialog(
         backgroundColor: Colors.transparent,
-        child: Center(child: CircularProgressIndicator()),
+        elevation: 0,
+        child: Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
       ),
     ).then((_) {
-      if (mounted) {
-        _isLoading = false;
-      }
+      if (mounted) _isLoading = false;
     });
   }
 
   void _hideBlockingLoader() {
     if (!_isLoading || !mounted) return;
-
     _isLoading = false;
     Navigator.of(context, rootNavigator: true).pop();
   }
 
-  // SỬA: Đổi kiểu đầu vào thành BookingSummary
   void _showBookingDetailModal(int bookingId) {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        // height: MediaQuery.of(context).size.height * 0.85,
+      builder: (sheetContext) => Container(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.85,
+          maxHeight: MediaQuery.of(context).size.height * 0.88,
         ),
         decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          child: FutureBuilder(
-            future: bookingRepository.getBookingDetailById(bookingId),
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.80,
-                  child: const Center(child: CircularProgressIndicator()),
-                );
-              } else if (snapshot.hasError) {
-                return SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.80,
-                  child: Center(child: Text('Lỗi: ${snapshot.error}')),
-                );
-              } else if (snapshot.hasData && snapshot.data?.data != null) {
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: FutureBuilder<ApiResponse<BookingDetail>>(
+              future: _bookingRepository.getBookingDetailById(bookingId),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const SizedBox(
+                    height: 300,
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  );
+                }
+                if (snapshot.hasError || snapshot.data?.data == null) {
+                  return const SizedBox(
+                    height: 220,
+                    child: Center(
+                      child: Text(
+                        'Không thể tải chi tiết đơn đặt phòng.',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ),
+                  );
+                }
+
                 final booking = snapshot.data!.data!;
+                final int nights = _calculateNights(
+                  booking.checkInAt,
+                  booking.checkOutAt,
+                );
+                final double discount =
+                    booking.originalPrice - booking.finalPrice;
+
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Center(
                       child: Container(
-                        width: 50,
-                        height: 5,
+                        width: 42,
+                        height: 4,
                         decoration: BoxDecoration(
-                          color: Colors.grey[300],
+                          color: AppColors.border,
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 25),
+                    const SizedBox(height: 16),
+
+                    // Header: Mã đơn + Badge trạng thái tương phản cao
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          "Thông Tin Chi Tiết",
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
+                        Text(
+                          'Đơn #${booking.bookingId}',
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         _buildStatusBadge(booking.status),
                       ],
                     ),
-                    const SizedBox(height: 25),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildInfoTile(
-                            Icons.person_outline,
-                            "Khách hàng",
-                            booking.customerName,
-                          ),
-                        ),
-                        const SizedBox(width: 20),
-                        IconButton(
-                          onPressed: () async {
-                            _openGoogleMapsDirection(booking.lat, booking.lng);
-                          },
-                          icon: Icon(
-                            Icons.map,
-                            size: 20,
-                            color: Colors.blueAccent,
-                          ),
-                        ), // Nút bản đồ
-                      ],
-                    ),
-                    _buildInfoTile(
-                      Icons.phone_android_outlined,
-                      "Số điện thoại",
-                      booking.customerPhone,
-                    ),
-                    _buildInfoTile(
-                      Icons.mail_outline_rounded,
-                      "Email",
-                      booking.customerEmail,
-                    ),
-                    _buildInfoTile(
-                      Icons.location_on_outlined,
-                      "Địa điểm",
-                      booking.accommodationName,
-                    ),
-                    _buildInfoTile(
-                      Icons.meeting_room_outlined,
-                      "Loại phòng",
-                      "${booking.roomType} - ${booking.roomNumber}",
-                    ),
+                    const SizedBox(height: 16),
 
-                    const Divider(height: 30),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildInfoTile(
-                            Icons.login_rounded,
-                            "Check-in",
-                            DateFormat('dd/MM/yyyy').format(
-                              booking.checkInAt,
-                            ), // Đã bỏ ! vì trong model thường nullable, nhưng logic hiển thị cần đảm bảo
-                          ),
-                        ),
-                        Expanded(
-                          child: _buildInfoTile(
-                            Icons.logout_rounded,
-                            "Check-out",
-                            DateFormat('dd/MM/yyyy').format(booking.checkOutAt),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Chỉ hiện QR Code khi trạng thái là Chờ nhận (pending)
-                    if (booking.status == BookingStatusEnum.pending)
-                      _buildQRCodeSection(booking),
-
-                    const SizedBox(height: 25),
-
-                    // Phần hiển thị giá tiền
+                    // Khối 1 (Ưu tiên cao nhất): Khách sạn + Phòng + Nút Chỉ đường
                     Container(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.blueAccent.withOpacity(0.05),
-                        borderRadius: BorderRadius.circular(20),
+                        color: AppColors.primarySoft,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.primaryBorder),
                       ),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildPriceItem(
-                            "Giá gốc",
-                            booking.originalPrice,
-                            isTotal: false,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Icon(
+                                  Icons.hotel_rounded,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      booking.accommodationName,
+                                      style: const TextStyle(
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      '${booking.roomType} · Phòng ${booking.roomNumber}',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                          _buildPriceItem(
-                            "Giảm giá",
-                            booking.finalPrice - booking.originalPrice,
-                            isTotal: false,
-                            color: Colors.red,
-                          ),
-                          const Divider(height: 20),
-                          _buildPriceItem(
-                            "Thanh toán cuối",
-                            booking.finalPrice,
-                            isTotal: true,
-                            color: Colors.blueAccent,
+                          const SizedBox(height: 10),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: () => _openGoogleMapsDirection(
+                                booking.lat,
+                                booking.lng,
+                              ),
+                              icon: const Icon(
+                                Icons.directions_rounded,
+                                size: 17,
+                              ),
+                              label: const Text('Chỉ đường trên bản đồ'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.primary,
+                                backgroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                minimumSize: const Size(0, 34),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
                     ),
 
-                    const SizedBox(height: 30),
+                    const SizedBox(height: 14),
 
-                    // --- PHẦN NÚT THANH TOÁN ---
-                    if (booking.status == BookingStatusEnum.waitingForPayment)
-                      Container(
-                        width: double.infinity,
-                        height: 55,
-                        margin: const EdgeInsets.only(
-                          bottom: 20,
-                        ), // Cách đáy một chút
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: ElevatedButton(
-                                onPressed: () async {
-                                  final bottomSheetContext = context;
-                                  final rootContext = this.context;
-
-                                  _showBlockingLoader();
-
-                                  bool cancelSuccess = false;
-                                  String? errorMessage;
-
-                                  try {
-                                    await bookingRepository.cancelBookingById(
-                                      booking.bookingId,
-                                    );
-                                    cancelSuccess = true;
-                                  } catch (e) {
-                                    errorMessage =
-                                        'Lỗi khi hủy: ${e.toString()}';
-                                  } finally {
-                                    _hideBlockingLoader();
-                                  }
-
-                                  if (!mounted) return;
-
-                                  if (cancelSuccess) {
-                                    if (bottomSheetContext.mounted) {
-                                      bottomSheetContext.pop();
-                                    }
-
-                                    ScaffoldMessenger.of(
-                                      rootContext,
-                                    ).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Hủy đặt phòng thành công',
-                                        ),
-                                        duration: Duration(seconds: 2),
-                                      ),
-                                    );
-
-                                    setState(() {});
-                                  } else if (errorMessage != null) {
-                                    ScaffoldMessenger.of(
-                                      rootContext,
-                                    ).showSnackBar(
-                                      SnackBar(
-                                        content: Text(errorMessage),
-                                        duration: const Duration(seconds: 2),
-                                      ),
-                                    );
-                                  }
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.redAccent,
-                                  foregroundColor: Colors.white,
-                                  elevation: 5,
-                                  shadowColor: Colors.redAccent.withOpacity(
-                                    0.5,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(15),
+                    // Khối 2: Timeline Nhận phòng — Số đêm — Trả phòng
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceSoft,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Nhận phòng',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.textMuted,
                                   ),
                                 ),
-                                child: const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(Icons.delete, size: 18),
-                                    SizedBox(width: 10),
-                                    Text(
-                                      "Hủy Phòng",
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
+                                const SizedBox(height: 3),
+                                Text(
+                                  DateFormat(
+                                    'dd/MM/yyyy',
+                                  ).format(booking.checkInAt),
+                                  style: const TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
                                 ),
+                                const Text(
+                                  'Từ 14:00',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primarySoft,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Text(
+                              '$nights đêm',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
                               ),
                             ),
-
-                            const SizedBox(width: 20),
-
-                            Expanded(
-                              child: ElevatedButton(
-                                onPressed: () {
-                                  // TODO: Xử lý sự kiện bấm nút thanh toán
-                                  // Ví dụ: context.push('/payment', extra: booking);
-                                  print(
-                                    "Chuyển đến màn hình thanh toán cho booking ${booking.bookingId}",
-                                  );
-                                  _handlePayment(booking);
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.blueAccent,
-                                  foregroundColor: Colors.white,
-                                  elevation: 5,
-                                  shadowColor: Colors.blueAccent.withOpacity(
-                                    0.5,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(15),
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                const Text(
+                                  'Trả phòng',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.textMuted,
                                   ),
                                 ),
-                                child: const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(Icons.payment, size: 18),
-                                    SizedBox(width: 10),
-                                    Text(
-                                      "Thanh Toán",
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
+                                const SizedBox(height: 3),
+                                Text(
+                                  DateFormat(
+                                    'dd/MM/yyyy',
+                                  ).format(booking.checkOutAt),
+                                  style: const TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
                                 ),
-                              ),
+                                const Text(
+                                  'Trước 12:00',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // Khối 3: Thông tin khách nhận phòng (gọn)
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Thông tin khách nhận phòng',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          _buildCompactInfoRow(
+                            Icons.person_outline_rounded,
+                            booking.customerName,
+                          ),
+                          const SizedBox(height: 6),
+                          _buildCompactInfoRow(
+                            Icons.phone_android_rounded,
+                            booking.customerPhone,
+                          ),
+                          const SizedBox(height: 6),
+                          _buildCompactInfoRow(
+                            Icons.mail_outline_rounded,
+                            booking.customerEmail,
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Mã QR nhận phòng khi đơn đang chờ nhận
+                    if (booking.status == BookingStatusEnum.confirmed) ...[
+                      const SizedBox(height: 18),
+                      _buildQRCodeSection(booking),
+                    ],
+
+                    const SizedBox(height: 14),
+
+                    // Khối 4: Chi tiết thanh toán
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceSoft,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        children: [
+                          _buildPriceItem(
+                            'Giá gốc',
+                            booking.originalPrice,
+                            isTotal: false,
+                          ),
+                          if (discount > 0) ...[
+                            const SizedBox(height: 6),
+                            _buildPriceItem(
+                              'Giảm giá ưu đãi',
+                              -discount,
+                              isTotal: false,
+                              color: AppColors.danger,
                             ),
                           ],
-                        ),
-                      ),
-                    // --- PHẦN NÚT NHẬN XÉT (Đã trả phòng và chưa nhận xét) ---
-                    if (booking.status == BookingStatusEnum.checkedOut &&
-                        booking.reviewId == 0)
-                      Container(
-                        width: double.infinity,
-                        height: 55,
-                        margin: const EdgeInsets.only(bottom: 20),
-                        child: ElevatedButton(
-                          onPressed: () {
-                            _showReviewDialog(booking.bookingId);
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.green,
-                            foregroundColor: Colors.white,
-                            elevation: 5,
-                            shadowColor: Colors.green.withOpacity(0.5),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(15),
-                            ),
+                          const Divider(height: 20, color: AppColors.border),
+                          _buildPriceItem(
+                            'Tổng thanh toán',
+                            booking.finalPrice,
+                            isTotal: true,
+                            color: AppColors.primary,
                           ),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.rate_review, size: 18),
-                              SizedBox(width: 10),
-                              Text(
-                                "Nhận Xét",
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // Khối 5: Nút hành động phân cấp rõ ràng
+                    if (booking.status == BookingStatusEnum.waitingForPayment)
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 4,
+                            child: SizedBox(
+                              height: 50,
+                              child: OutlinedButton.icon(
+                                onPressed: () => _handleCancelBooking(
+                                  booking.bookingId,
+                                  sheetContext,
+                                ),
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text(
+                                  'Hủy phòng',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  foregroundColor: AppColors.danger,
+                                  side: const BorderSide(
+                                    color: AppColors.dangerBorder,
+                                  ),
+                                  backgroundColor: AppColors.dangerSoft,
                                 ),
                               ),
-                            ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            flex: 6,
+                            child: SizedBox(
+                              height: 50,
+                              child: ElevatedButton.icon(
+                                onPressed: () => _handlePayment(booking),
+                                icon: const Icon(
+                                  Icons.payment_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text(
+                                  'Thanh toán ngay',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                    if (booking.status == BookingStatusEnum.checkedOut &&
+                        booking.reviewId == 0)
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton.icon(
+                          onPressed: () =>
+                              _showReviewDialog(booking.bookingId),
+                          icon: const Icon(Icons.rate_review_outlined, size: 18),
+                          label: const Text('Viết đánh giá'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.successText,
                           ),
                         ),
                       ),
-                    // ----------------------------------------
                   ],
                 );
-              } else {
-                return SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.80,
-                  child: const Center(child: Text('Không có dữ liệu')),
-                );
-              }
-            },
+              },
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _handleCancelBooking(
+    int bookingId,
+    BuildContext bottomSheetContext,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    _showBlockingLoader();
+
+    bool cancelSuccess = false;
+    String? errorMessage;
+
+    try {
+      await _bookingRepository.cancelBookingById(bookingId);
+      cancelSuccess = true;
+    } catch (e) {
+      errorMessage = 'Lỗi khi hủy phòng: $e';
+    } finally {
+      _hideBlockingLoader();
+    }
+
+    if (!mounted) return;
+
+    if (cancelSuccess) {
+      if (bottomSheetContext.mounted) {
+        bottomSheetContext.pop();
+      }
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Hủy đặt phòng thành công'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      setState(() {});
+    } else if (errorMessage != null) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(errorMessage),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  Widget _buildCompactInfoRow(IconData icon, String value) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: AppColors.textMuted),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              fontSize: 13.5,
+              color: AppColors.textBody,
+              fontWeight: FontWeight.w500,
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
   }
 
@@ -684,122 +1007,71 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
       child: Column(
         children: [
           const Text(
-            "MÃ QR NHẬN PHÒNG",
+            'MÃ QR NHẬN PHÒNG',
             style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: Colors.grey,
-              letterSpacing: 1.2,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textSecondary,
+              letterSpacing: 1.1,
             ),
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 12),
           Container(
-            padding: const EdgeInsets.all(15),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.grey.shade200),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
-                  blurRadius: 10,
-                ),
-              ],
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.border),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: Image.network(
-                "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=booking_${booking.bookingId}",
-                width: 200,
-                height: 200,
+                'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=booking_${booking.bookingId}',
+                width: 190,
+                height: 190,
                 fit: BoxFit.cover,
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) return child;
-                  return Container(
-                    width: 200,
-                    height: 200,
-                    color: Colors.grey[200],
-                    child: const Center(child: CircularProgressIndicator()),
-                  );
-                },
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    width: 200,
-                    height: 200,
-                    color: Colors.grey[200],
-                    child: const Icon(
-                      Icons.qr_code_2,
-                      size: 100,
-                      color: Colors.grey,
-                    ),
-                  );
-                },
+                errorBuilder: (_, __, ___) => Container(
+                  width: 190,
+                  height: 190,
+                  color: AppColors.surfaceMuted,
+                  child: const Icon(
+                    Icons.qr_code_2_rounded,
+                    size: 90,
+                    color: AppColors.textMuted,
+                  ),
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           const Text(
-            "Đưa mã này cho nhân viên khi check-in",
+            'Xuất trình mã này cho lễ tân khi nhận phòng',
             style: TextStyle(
               fontSize: 12,
-              color: Colors.grey,
-              fontStyle: FontStyle.italic,
+              color: AppColors.textSecondary,
             ),
           ),
         ],
       ),
     );
   }
-
-  // --- Các Widget hỗ trợ khác ---
 
   Widget _buildStatusBadge(BookingStatusEnum status) {
-    Color color = _getStatusColor(status);
+    final style = _getStatusStyle(status);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(10),
+        color: style.bg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: style.border),
       ),
       child: Text(
-        _getStatusText(status),
+        style.label,
         style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.bold,
-          fontSize: 12,
+          color: style.fg,
+          fontWeight: FontWeight.w700,
+          fontSize: 11.5,
         ),
-      ),
-    );
-  }
-
-  Widget _buildInfoTile(IconData icon, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 15),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: Colors.blueGrey),
-          const SizedBox(width: 15),
-          Expanded(
-            // Thêm Expanded để tránh lỗi tràn text nếu tên quá dài
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(color: Colors.grey, fontSize: 11),
-                ),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
-                  overflow: TextOverflow.ellipsis, // Cắt bớt nếu quá dài
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -810,123 +1082,132 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
     required bool isTotal,
     Color? color,
   }) {
+    final String sign = price < 0 ? '-' : '';
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           label,
           style: TextStyle(
-            fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
+            fontSize: isTotal ? 15 : 13.5,
+            fontWeight: isTotal ? FontWeight.w700 : FontWeight.w500,
+            color: isTotal ? AppColors.textPrimary : AppColors.textSecondary,
           ),
         ),
         Text(
-          NumberFormat.currency(locale: 'vi', symbol: 'đ').format(price),
+          '$sign${_formatVnd(price.abs())}',
           style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: color,
-            fontSize: isTotal ? 16 : 14,
+            fontWeight: isTotal ? FontWeight.w800 : FontWeight.w600,
+            color: color ?? AppColors.textPrimary,
+            fontSize: isTotal ? 17 : 13.5,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildLeadingStatusIcon(BookingStatusEnum status) {
-    Color color = _getStatusColor(status);
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        shape: BoxShape.circle,
-      ),
-      child: Icon(Icons.hotel, color: color, size: 22),
-    );
-  }
-
-  Color _getStatusColor(BookingStatusEnum status) {
+  ({String label, Color fg, Color bg, Color border}) _getStatusStyle(
+    BookingStatusEnum status,
+  ) {
     switch (status) {
-      case BookingStatusEnum.pending:
-        return Colors.orange;
-      case BookingStatusEnum.checkIn:
-        return Colors.blue;
-      case BookingStatusEnum.checkedOut:
-        return Colors.green;
-      case BookingStatusEnum.canceled:
-        return Colors.red;
       case BookingStatusEnum.waitingForPayment:
-        return Colors.yellow.shade700; // Chỉnh lại màu vàng cho dễ nhìn hơn
+        return (
+          label: 'Chờ thanh toán',
+          fg: AppColors.waitingPayment,
+          bg: AppColors.waitingPaymentSoft,
+          border: AppColors.waitingPaymentBorder,
+        );
+      case BookingStatusEnum.confirmed:
+        return (
+          label: 'Chờ nhận phòng',
+          fg: AppColors.warningText,
+          bg: AppColors.warningSoft,
+          border: AppColors.warningBorder,
+        );
+      case BookingStatusEnum.checkIn:
+        return (
+          label: 'Đang lưu trú',
+          fg: AppColors.info,
+          bg: AppColors.infoSoft,
+          border: AppColors.infoBorder,
+        );
+      case BookingStatusEnum.checkedOut:
+        return (
+          label: 'Đã trả phòng',
+          fg: AppColors.successText,
+          bg: AppColors.successSoft,
+          border: AppColors.successBorder,
+        );
+      case BookingStatusEnum.canceled:
+        return (
+          label: 'Đã hủy',
+          fg: AppColors.danger,
+          bg: AppColors.dangerSoft,
+          border: AppColors.dangerBorder,
+        );
+      case BookingStatusEnum.expired:
+        return (
+          label: 'Hết hạn',
+          fg: AppColors.textSecondary,
+          bg: AppColors.surfaceMuted,
+          border: AppColors.border,
+        );
+      case BookingStatusEnum.noShow:
+        return (
+          label: 'Không đến nhận',
+          fg: AppColors.danger,
+          bg: AppColors.dangerSoft,
+          border: AppColors.dangerBorder,
+        );
     }
   }
 
-  String _getStatusText(BookingStatusEnum status) {
-    switch (status) {
-      case BookingStatusEnum.pending:
-        return "Chờ nhận";
-      case BookingStatusEnum.checkIn:
-        return "Đã nhận";
-      case BookingStatusEnum.checkedOut:
-        return "Đã trả";
-      case BookingStatusEnum.canceled:
-        return "Đã hủy";
-      case BookingStatusEnum.waitingForPayment:
-        return "Chờ thanh toán";
-    }
-  }
-
-  // Hộp thoại nhận xét
   void _showReviewDialog(int bookingId) {
     int selectedRating = 5;
     final TextEditingController commentController = TextEditingController();
+    final rootNavigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
 
-    showDialog(
-      context: this.context,
+    showDialog<void>(
+      context: context,
       barrierDismissible: false,
       builder: (BuildContext dialogContext) {
         return StatefulBuilder(
-          builder: (dialogStatefulContext, setState) {
+          builder: (dialogStatefulContext, setModalState) {
             return AlertDialog(
               title: const Text(
-                "Chia Sẻ Nhận Xét",
-                style: TextStyle(fontWeight: FontWeight.bold),
+                'Chia sẻ đánh giá',
+                style: TextStyle(fontWeight: FontWeight.w700),
               ),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const SizedBox(height: 10),
-                    // Phần rating stars
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: List.generate(5, (index) {
                         return GestureDetector(
                           onTap: () {
-                            setState(() {
-                              selectedRating = index + 1;
-                            });
+                            setModalState(() => selectedRating = index + 1);
                           },
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: Icon(
-                              Icons.star,
-                              size: 28,
+                              Icons.star_rounded,
+                              size: 32,
                               color: index < selectedRating
-                                  ? Colors.orange
-                                  : Colors.grey[300],
+                                  ? AppColors.accent
+                                  : AppColors.border,
                             ),
                           ),
                         );
                       }),
                     ),
-                    const SizedBox(height: 20),
-                    // Text field cho comment
+                    const SizedBox(height: 16),
                     TextField(
                       controller: commentController,
-                      decoration: InputDecoration(
-                        hintText: "Viết nhận xét của bạn...",
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        contentPadding: const EdgeInsets.all(12),
+                      decoration: const InputDecoration(
+                        hintText: 'Viết nhận xét của bạn...',
                       ),
                       maxLines: 4,
                     ),
@@ -939,106 +1220,71 @@ class _CalendarDetailScreenState extends State<CalendarDetailScreen> {
                     Navigator.pop(dialogContext);
                     commentController.dispose();
                   },
-                  child: const Text("Hủy"),
+                  child: const Text('Hủy'),
                 ),
                 ElevatedButton(
                   onPressed: () async {
-                    if (commentController.text.isEmpty) {
+                    if (commentController.text.trim().isEmpty) {
                       ScaffoldMessenger.of(dialogContext).showSnackBar(
                         const SnackBar(
-                          content: Text("Vui lòng nhập nhận xét"),
+                          content: Text('Vui lòng nhập nội dung đánh giá'),
                           duration: Duration(seconds: 2),
                         ),
                       );
                       return;
                     }
 
-                    final comment = commentController.text;
+                    final comment = commentController.text.trim();
                     final rating = selectedRating;
-
-                    // Đóng review dialog
                     Navigator.pop(dialogContext);
 
-                    // Show loading dialog
-                    showDialog(
-                      context: this.context,
+                    showDialog<void>(
+                      context: context,
                       barrierDismissible: false,
-                      builder: (BuildContext loadingContext) {
-                        return WillPopScope(
-                          onWillPop: () async => false,
-                          child: Dialog(
-                            backgroundColor: Colors.transparent,
-                            child: Center(
-                              child: CircularProgressIndicator(
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  Colors.green,
-                                ),
-                              ),
+                      builder: (_) => const PopScope(
+                        canPop: false,
+                        child: Dialog(
+                          backgroundColor: Colors.transparent,
+                          elevation: 0,
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.primary,
                             ),
                           ),
-                        );
-                      },
+                        ),
+                      ),
                     );
 
                     try {
-                      await reviewRepository.submitReview(
+                      await _reviewRepository.submitReview(
                         bookingId: bookingId,
                         rating: rating,
                         comment: comment,
                       );
-
-                      // Delay để đảm bảo API xong
-                      await Future.delayed(const Duration(milliseconds: 1000));
-
-                      if (mounted) {
-                        // Đóng loading dialog
-                        Navigator.pop(this.context);
-
-                        // Hiển thị snackbar thành công
-                        ScaffoldMessenger.of(this.context).showSnackBar(
-                          const SnackBar(
-                            content: Text("Gửi nhận xét thành công"),
-                            duration: Duration(seconds: 2),
-                            backgroundColor: Colors.green,
-                          ),
-                        );
-
-                        // Delay rồi đóng modal bottom sheet
-                        await Future.delayed(
-                          const Duration(milliseconds: 1500),
-                        );
-                        if (mounted) {
-                          Navigator.pop(this.context);
-                        }
-                      }
+                      if (!mounted) return;
+                      rootNavigator.pop();
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text('Gửi đánh giá thành công'),
+                          backgroundColor: AppColors.successText,
+                        ),
+                      );
+                      rootNavigator.pop();
+                      setState(() {});
                     } catch (e) {
-                      debugPrint("Lỗi gửi nhận xét: $e");
-                      if (mounted) {
-                        try {
-                          // Đóng loading dialog
-                          Navigator.pop(this.context);
-                        } catch (_) {
-                          debugPrint("Loading dialog không tồn tại");
-                        }
-
-                        // Hiển thị snackbar lỗi
-                        ScaffoldMessenger.of(this.context).showSnackBar(
-                          SnackBar(
-                            content: Text("Lỗi: ${e.toString()}"),
-                            duration: const Duration(seconds: 3),
-                            backgroundColor: Colors.red,
-                          ),
-                        );
-                      }
+                      if (!mounted) return;
+                      if (rootNavigator.canPop()) rootNavigator.pop();
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text('Lỗi: $e'),
+                          backgroundColor: AppColors.danger,
+                        ),
+                      );
                     } finally {
                       commentController.dispose();
                     }
                   },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text("Gửi Nhận Xét"),
+                  child: const Text('Gửi đánh giá'),
                 ),
               ],
             );
